@@ -110,6 +110,24 @@ def reverse(nums, lo, hi):        # inclusive bounds
         explanation: "Reversing the first two turns `5, 4` into `4, 5`: **[4, 5, 3, 2, 1]**. Reversing the remaining three then gives `[4, 5, 1, 2, 3]`, the list rotated right by 2.",
       },
       {
+        kind: "question",
+        title: "Two running variables",
+        body: "Fill in the blanks of the biggest-climb loop.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `low, best = alts[0], 0
+for a in alts[1:]:
+    best = max(best, ___)
+    low = ___(low, a)
+return best`,
+          answers: [["a - low"], ["min"]],
+          options: ["a - low", "low - a", "a - best", "min", "max", "abs"],
+          hint: "The best climb ending today is today minus the lowest point so far. Then today might become the new lowest point.",
+        },
+        explanation: "`a - low` is the best climb that ends today, and `best` keeps the largest of those. Updating `low` **after** using it makes sure the low point is from an earlier day, never today itself.",
+      },
+      {
         kind: "code",
         title: "Biggest climb",
         body: "Write `biggest_climb(alts)`: the largest `alts[j] - alts[i]` with `i < j`, or `0` if the log never climbs (or has fewer than two days). Altitudes can be negative (below sea level). Logs can hold 30,000 days, so checking every pair is too slow.",
@@ -352,6 +370,12 @@ squash("z" * 12)      # "z12"
         explanation: "`seen[11]` is 2, so the pair is (2, 3). Each item costs one lookup and one insert: O(n) time and O(n) memory, instead of O(n²) time.",
       },
       {
+        kind: "explain",
+        title: "Inside the table",
+        body: "Under `seen` is a hash table. The lab stores the six prices in buckets chosen by `price % buckets`. Find a few, including **16 - 3 = 13**, which isn't there: a miss still checks only one short chain, which is why each lookup is O(1) on average.",
+        widget: { type: "viz-lab", props: { sim: "hash-chaining", input: "8, 3, 11, 5, 9, 7", allow: ["insert", "find", "delete"] } },
+      },
+      {
         kind: "question",
         title: "Why look before storing?",
         body: "In the loop, you look up `budget - p` **before** adding `p` to the table. What goes wrong if you store first?",
@@ -376,6 +400,24 @@ squash("z" * 12)      # "z12"
           hint: "The key must be the same for both words, different for other words, and hashable.",
         },
         explanation: "Sorting the letters gives the same `\"eilnst\"` for every rearrangement, and joining makes it a hashable string. Sorting costs O(k log k) per word of length k. A tuple of 26 letter counts works too, in O(k).",
+      },
+      {
+        kind: "question",
+        title: "What to ask the table",
+        body: "Fill in what the loop looks up before it stores the price.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `seen = {}
+for j, p in enumerate(prices):
+    if ___ in seen:
+        return (seen[budget - p], j)
+    seen[p] = j
+return None`,
+          answers: [["budget - p"]],
+          hint: "For price p, which other price would make the pair add up to the budget?",
+        },
+        explanation: "The partner of `p` is `budget - p`. Asking the table for it is O(1), and because `p` is stored only afterwards, an item never pairs with itself.",
       },
       {
         kind: "code",

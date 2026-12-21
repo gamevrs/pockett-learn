@@ -95,6 +95,19 @@ ok(root, float("-inf"), float("inf"))
       },
       {
         kind: "question",
+        title: "Where would 25 really go?",
+        body: "The lab holds the trace's tree with the bad node fixed: 15 under 10 in place of 25. Insert **25** and follow the search: 25 > 20 sends it right at the root, so it can never sit under 10. Then answer two practice questions.",
+        widget: { type: "viz-lab", props: { sim: "bst", input: "20, 10, 30, 5, 15, 26, 35", practice: ["find-path", "delete-replace"] } },
+        question: {
+          type: "widget",
+          goal: { practiceCorrect: 2 },
+          prompt: "Answer two practice questions correctly.",
+          hint: "At every node, go left if the key is smaller and right if it is bigger. Deleting a node with two children uses the smallest key of its right subtree.",
+        },
+        explanation: "The whole path to a key is decided by comparisons with its ancestors, not just its parent. That's why 25 goes right at 20, left at 30 and left at 26, and why the bounds check catches a 25 hiding in 20's left subtree.",
+      },
+      {
+        kind: "question",
         title: "The children-only check",
         body: "A check that only tests `node.left.val < node.val < node.right.val` at each node returns *valid* for the tree above. Which kind of mistake can it never catch?",
         question: {
@@ -144,6 +157,24 @@ ok(root, float("-inf"), float("inf"))
           hint: "Where does each new, bigger value go?",
         },
         explanation: "Each value is bigger than all before it, so it becomes the right child of the last one: a chain of height n. Search is **O(n)**. Balanced trees (red-black, AVL) rotate to keep the height O(log n).",
+      },
+      {
+        kind: "question",
+        title: "Pass the bounds down",
+        body: "Fill in the new bounds for each child.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def ok(node, low, high):
+    if node is None:
+        return True
+    if not (low < node.val < high):
+        return False
+    return ok(node.left, low, ___) and ok(node.right, ___, high)`,
+          answers: [["node.val"], ["node.val"]],
+          hint: "Everything in the left subtree must be smaller than this node; everything in the right subtree must be bigger.",
+        },
+        explanation: "Going left, this node's value becomes the new upper bound; going right, the new lower bound. The other bound is inherited, so a node deep down is checked against **every** ancestor, not just its parent.",
       },
       {
         kind: "code",
@@ -303,6 +334,19 @@ h[0]                   # 5, the smallest left
       },
       {
         kind: "question",
+        title: "Push and pop it yourself",
+        body: "The lab holds the heap `[3, 5, 4, 9, 7, 8]`. Push **1**, then remove the root **twice**, and step through each sift. Watch the list and the tree change together.",
+        widget: { type: "viz-lab", props: { sim: "heap", input: "3, 5, 4, 9, 7, 8", allow: ["insert", "remove"] } },
+        question: {
+          type: "widget",
+          goal: { ran: "remove", stateEquals: { order: "min", a: [4, 5, 8, 9, 7] } },
+          prompt: "Push 1, then remove the root twice.",
+          hint: "A push sifts up from the end; a remove moves the last item to the root and sifts it down, swapping with the smaller child.",
+        },
+        explanation: "1 climbs past 4 and 3 to the root. The first remove takes 1 and the heap is back to `[3, 5, 4, 9, 7, 8]`. The second takes 3, moves 8 to the root, and 8 swaps with its smaller child 4: `[4, 5, 8, 9, 7]`. Each step costs at most the height, O(log n).",
+      },
+      {
+        kind: "question",
         title: "Parents in a list",
         body: "In a heap stored as a list, find the index of the parent of the item at index **13**.",
         question: { type: "number", answer: 6, hint: "Use `(i - 1) // 2`." },
@@ -342,6 +386,28 @@ h[0]                   # 5, the smallest left
           hint: "Most nodes of a heap are near the bottom, where sifting down is short.",
         },
         explanation: "heapify sifts down from the middle of the list backwards. Half the nodes are leaves (no work), a quarter move at most one level, and so on: the sum is **O(n)**. n separate pushes are O(n log n).",
+      },
+      {
+        kind: "question",
+        title: "Sift up",
+        body: "Fill in the blanks of a min-heap push.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def push(heap, x):
+    heap.append(x)
+    i = len(heap) - 1
+    while i > 0:
+        p = ___
+        if heap[p] <= heap[i]:
+            break
+        heap[i], heap[p] = heap[p], heap[i]
+        i = ___`,
+          answers: [["(i - 1) // 2"], ["p"]],
+          options: ["(i - 1) // 2", "i // 2", "2 * i + 1", "p", "i - 1", "0"],
+          hint: "The children of p are 2p + 1 and 2p + 2. After a swap, the new item sits where its parent was.",
+        },
+        explanation: "The parent of index i is `(i - 1) // 2`. While the parent is bigger, swap and move `i` up to `p`. The loop stops at the root or once the parent is small enough, after at most the heap's height in swaps.",
       },
       {
         kind: "code",
@@ -487,6 +553,12 @@ class TrieNode:
         explanation: "Every operation follows the letters of one word, so its cost depends on the word's length, not on how many words are stored.",
       },
       {
+        kind: "explain",
+        title: "Your own trie",
+        body: "The lab holds *car*, *cat*, *cart* and *dog*. Search for *ca* and *cop*, then check *ca* with **Starts with**. Delete *car* and watch which nodes stay: *cart* still needs them. Insert your own words and count the new nodes each one adds.",
+        widget: { type: "viz-lab", props: { sim: "trie", input: "car, cat, cart, dog" } },
+      },
+      {
         kind: "question",
         title: "Count the nodes",
         body: "Insert *tea*, *ten*, *to* and *inn* into an empty trie. How many nodes are there, **not** counting the root?",
@@ -521,6 +593,25 @@ class TrieNode:
           hint: "How many nodes does a lookup visit?",
         },
         explanation: "One node per letter: **O(L)**, the same with ten words or a million. That is why tries power autocomplete and spell checkers.",
+      },
+      {
+        kind: "question",
+        title: "Walk down, adding",
+        body: "Fill in the blanks of `add` for a trie built from `TrieNode`s (each has `kids`, a dict, and `end`).",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def add(self, word):
+    node = self.root
+    for ch in word:
+        if ch not in node.kids:
+            node.kids[ch] = ___
+        node = ___
+    node.end = True`,
+          answers: [["TrieNode()"], ["node.kids[ch]"]],
+          hint: "A missing letter needs a brand new node. Then step down into the child for this letter.",
+        },
+        explanation: "A missing letter gets a new `TrieNode()`; an existing one is reused, which is how words share prefixes. Each step moves down to `node.kids[ch]`, and the node after the last letter is marked as a word end.",
       },
       {
         kind: "code",
@@ -738,6 +829,12 @@ insort(a, 20)                       # [3, 8, 12, 17, 20, 25, 31]
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer the three picks.", hint: "Floor: the last value that is not bigger than x. Ceiling: the first value that is not smaller than x." },
         explanation: "`bisect_right(a, x) - 1` is the floor's index and `bisect_left(a, x)` the ceiling's. Check both ends: no floor when the index is −1, no ceiling when it equals `len(a)`.",
+      },
+      {
+        kind: "explain",
+        title: "The tree behind an ordered set",
+        body: "An ordered set is usually a balanced search tree. The lab holds the same six values in an **AVL tree**. Find **20**: the path passes 17 and 25, the floor and ceiling. Then insert more values in sorted order and watch rotations keep the height near log₂ n.",
+        widget: { type: "viz-lab", props: { sim: "avl", input: "3, 8, 12, 17, 25, 31" } },
       },
       {
         kind: "question",

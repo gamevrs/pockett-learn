@@ -163,6 +163,12 @@ export const ivGraphsLessonsB: ConceptLesson[] = [
         explanation: "Kruskal takes the cheapest edge that doesn't close a loop, every time. Each such edge is the cheapest one crossing between its two groups, so the cut property says it's safe.",
       },
       {
+        kind: "explain",
+        title: "Kruskal in the lab",
+        body: "The lab holds the same six towns. Run Kruskal and watch each edge, cheapest first, either join two groups or get skipped because both ends are already connected. Then try the equal-weights preset: there can be more than one minimum spanning tree.",
+        widget: { type: "viz-lab", props: { sim: "kruskal", input: "A-B:4, A-C:2, B-C:1, B-D:5, C-D:8, C-E:10, D-E:2, D-F:6, E-F:3\nA@8/50, B@32/12, C@32/88, D@64/12, E@64/88, F@92/50" } },
+      },
+      {
         kind: "question",
         title: "Your turn",
         body: "Four villages and the price of a road between each pair:\n\n" +
@@ -229,6 +235,24 @@ def prim(n, adj):                       # adj[u] = [(v, w), ...]
           hint: "Try a triangle with sides 2, 2 and 3.",
         },
         explanation: "The MST of that triangle keeps the two 2s, so the ends of the 3-edge are now 4 apart. For routes, use a **shortest path** algorithm; for the cheapest total network, use an MST.",
+      },
+      {
+        kind: "question",
+        title: "Kruskal's two choices",
+        body: "Each offer is `(a, b, price)`. Fill in the sort key and the test that keeps an edge.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `for a, b, price in sorted(offers, key=lambda o: o[___]):
+    ra, rb = find(a), find(b)
+    if ra ___ rb:
+        parent[ra] = rb
+        total += price`,
+          answers: [["2"], ["!="]],
+          options: ["0", "1", "2", "==", "!=", "<"],
+          hint: "Kruskal looks at the cheapest edges first. An edge is kept only if its two ends are in different groups.",
+        },
+        explanation: "The price is item 2 of each tuple, so the offers are sorted cheapest first. An edge whose ends already share a root would close a loop, so only `ra != rb` edges join the tree.",
       },
       {
         kind: "code",
@@ -331,6 +355,12 @@ def prim(n, adj):                       # adj[u] = [(v, w), ...]
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer all three picks.", hint: "A node finishes when all its arrows have been explored; pass 2 goes through the finishing list from the last one finished." },
         explanation: "Pass 1 found the order; pass 2 on the reversed graph peeled off one SCC per start node: {A, B, C}, {D, E}, {F}. The condensation is the DAG ABC → DE → F.",
+      },
+      {
+        kind: "explain",
+        title: "Find the components yourself",
+        body: "Here is the same graph. Run it with **Kosaraju** to replay the two passes, then with **Tarjan**, which finds the same groups in one pass using low-links. Add an edge such as `F>A` and predict how many components are left.",
+        widget: { type: "viz-lab", props: { sim: "scc", input: "A>B, B>C, C>A, B>D, D>E, E>D, E>F\nA@8/30, B@36/10, C@22/86, D@62/30, E@70/86, F@94/50" } },
       },
       {
         kind: "question",
@@ -594,6 +624,12 @@ def roads_to_add(n, roads):
         explanation: "The triangles A-B-C and D-E-F can each survive losing one link, because their nodes can climb around. The edges joining them, and the nodes holding them, are the weak spots.",
       },
       {
+        kind: "explain",
+        title: "Weak links in the lab",
+        body: "The lab holds the same seven nodes. Run it and follow the `tin / low` numbers as the DFS backs up: an edge is a bridge when the child's low is still bigger than the parent's tin. Then add an edge such as `E-G` and see which bridges disappear.",
+        widget: { type: "viz-lab", props: { sim: "bridges-articulation", input: "A-B, A-C, B-C, C-D, D-E, D-F, E-F, F-G\nA@8/18, B@8/82, C@32/50, D@56/50, E@76/14, F@76/86, G@96/60" } },
+      },
+      {
         kind: "question",
         title: "Strict or not?",
         body: "For a tree edge u → v, the bridge rule is `low[v] > tin[u]`, but the articulation rule is `low[v] >= tin[u]`. What does `low[v] == tin[u]` mean?",
@@ -835,6 +871,19 @@ return path[::-1]
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "Nodes are written to the path as they get stuck, so the path is the route backwards." },
         explanation: "The first loop P Q R P got stuck early. Backing up found Q with spare arrows, walked the detour, and the reversed path came out as one route with the detour in the middle.",
+      },
+      {
+        kind: "question",
+        title: "Euler paths in the lab",
+        body: "The lab's version of the trace is two-way: every degree is even, so there is a circuit. Run it and watch the stack back up and splice in the detour through S and T. Then answer two practice questions.",
+        widget: { type: "viz-lab", props: { sim: "eulerian-path", input: "P-Q, Q-S, Q-R, R-P, S-T, T-Q", practice: ["which-case", "other-end"] } },
+        question: {
+          type: "widget",
+          goal: { practiceCorrect: 2 },
+          prompt: "Answer two practice questions correctly.",
+          hint: "Count the nodes with odd degree: 0 means a circuit, 2 means a path between those two, more means neither.",
+        },
+        explanation: "Every pass through a node uses two of its edges, one in and one out. Only the start and the end of a path can use an odd number, so the odd-degree nodes decide everything: none for a circuit, exactly two for a path, which must start at one and end at the other.",
       },
       {
         kind: "code",

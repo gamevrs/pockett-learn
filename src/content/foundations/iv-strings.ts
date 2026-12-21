@@ -231,6 +231,12 @@ next = (current - first_char · B^(m-1)) · B + new_char     (all mod M)
         explanation: "Every slide costs the same three operations, whatever the window length. That's what makes rolling hashes O(1) per step.",
       },
       {
+        kind: "explain",
+        title: "Rabin-Karp with letters",
+        body: "With letters the hash is taken mod a small prime q, so different windows can share a hash. Run the search and watch for a **spurious hit**: the hashes match but the letters don't, and the check catches it. Switch q to 101 and see the false alarms vanish.",
+        widget: { type: "viz-lab", props: { sim: "rabin-karp", input: "cabbacabcab cab" } },
+      },
+      {
         kind: "question",
         title: "One slide",
         body: "In the digits `50391` with window length 3, the first window is 503. Work out the value of the next window (`039`) using the rolling step.",
@@ -285,6 +291,24 @@ def sub_hash(i, L):                       # hash of s[i:i + L]
           hint: "How many lengths does the binary search try, and what does each test cost?",
         },
         explanation: "About log₂ n lengths, and each test walks n − L + 1 starts with an O(1) hash each: **O(n log n)** expected.",
+      },
+      {
+        kind: "question",
+        title: "The rolling step",
+        body: "`high` is `B ** (m - 1) % M`, the weight of a window's first character. Fill in the blanks that slide the window one place right.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `for i in range(n - m + 1):
+    if hw == hp and text[i:i + m] == pattern:
+        out.append(i)
+    if i + m < n:
+        hw = ((hw - ord(text[i]) * ___) * B + ord(text[___])) % M`,
+          answers: [["high"], ["i + m"]],
+          options: ["high", "B", "M", "i + m", "i + 1", "i"],
+          hint: "Take out the character that leaves on the left with its full weight, shift, then add the character that enters on the right.",
+        },
+        explanation: "The leaving character `text[i]` counts `B ** (m - 1)` times, so subtract it times `high`. Multiplying by B shifts every other character up one place, and `text[i + m]` is the new character just past the old window.",
       },
       {
         kind: "code",
@@ -436,6 +460,12 @@ pi  =  0  1  0  1  2  2  3
         body: "Work out `pi` for the last position of `abcabcab`: the length of the longest proper prefix of `abcabcab` that is also its suffix.",
         question: { type: "number", answer: 5, hint: "Try the prefixes from longest to shortest: does `abcabcab` end with `abcabca`? With `abcabc`? With `abcab`?" },
         explanation: "`abcab` is both the first five and the last five characters (they overlap in the middle): **5**. The full table is 0 0 0 1 2 3 4 5.",
+      },
+      {
+        kind: "explain",
+        title: "Build the table, then search",
+        body: "The lab uses the trace's pattern `aabaaab` and a text with two copies of it. Run **Build table** to check your `pi` (the lab calls it the failure table), then **Search** and watch the text pointer never step back.",
+        widget: { type: "viz-lab", props: { sim: "kmp", input: "aabaaabaabaaab aabaaab" } },
       },
       {
         kind: "explain",
@@ -639,6 +669,19 @@ s = banana
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "Pairs compare like words: the first number first, the second only to break a tie, and −1 is the smallest." },
         explanation: "Each round doubles how many characters the ranks describe, so 6 characters needed only 3 rounds (1, 2, 4 ≥ the longest tie). The pairs did all the work, with no string comparisons.",
+      },
+      {
+        kind: "question",
+        title: "Banana in the lab",
+        body: "The lab holds `banana`. Run **Build** to replay the prefix doubling, then **LCP (Kasai)**. Then answer two practice questions.",
+        widget: { type: "viz-lab", props: { sim: "suffix-array", input: "banana", practice: ["suffix-array", "lcp-array"] } },
+        question: {
+          type: "widget",
+          goal: { practiceCorrect: 2 },
+          prompt: "Answer two practice questions correctly.",
+          hint: "Sort the suffixes alphabetically and write their start positions. Each LCP entry compares a suffix with the one just above it.",
+        },
+        explanation: "The suffix array is just the start positions in sorted order, and neighbouring suffixes share the longest prefixes. That's why one pass over the LCP array finds the longest repeat and counts the distinct substrings.",
       },
       {
         kind: "question",

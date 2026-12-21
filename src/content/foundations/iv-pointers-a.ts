@@ -219,6 +219,24 @@ for right in range(len(nums)):
         explanation: "With negative numbers, a too-big sum might shrink by adding more items, so there's no rule for when to move `left`. Counting slices that sum to a target with negatives is the **prefix sum + dict** pattern.",
       },
       {
+        kind: "question",
+        title: "Jump past the repeat",
+        body: "Fill in the blanks of the no-repeats window.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `last, left, best = {}, 0, 0
+for right, x in enumerate(songs):
+    if x in last and last[x] >= left:
+        left = ___
+    last[x] = right
+    best = max(best, ___)`,
+          answers: [["last[x] + 1", "1 + last[x]"], ["right - left + 1"]],
+          hint: "The window must start just after the earlier copy of x. A window from left to right inclusive holds right - left + 1 items.",
+        },
+        explanation: "Moving `left` to `last[x] + 1` drops the earlier copy and nothing more. The window `left..right` is inclusive at both ends, so its length is `right - left + 1`.",
+      },
+      {
         kind: "code",
         title: "Best k-day stretch",
         body: "Write `best_stretch(sales, k)`: the largest total of any `k` consecutive days (`1 <= k <= len(sales)`). Sales can be negative. Up to 100,000 days with k = 50,000, so slide a fixed window: don't re-add each window.",
@@ -319,6 +337,14 @@ for right in range(len(nums)):
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer the pick.", hint: "Numbers are only pushed; look for the first operator." },
         explanation: "`*` at index 3 is the first operator. Each token is pushed or popped a constant number of times: O(n) time, and the stack never holds more than n values.",
+      },
+      {
+        kind: "question",
+        title: "Be the calculator",
+        body: "The lab's stack holds **4, 2, 3**: the trace just after reading `4 2 3`. Do the next two tokens by hand. For `*`, pop two values and push their product. For `+`, pop two and push their sum.",
+        widget: { type: "viz-lab", props: { sim: "stack", input: "4, 2, 3", allow: ["push", "pop", "peek"], task: "Apply `*`, then `+`. The stack should end holding one value." } },
+        question: { type: "widget", goal: { ran: "pop", stateEquals: [10] }, prompt: "Leave just the result of `4 2 3 * +` on the stack.", hint: "`*` pops 3 and 2 and pushes 6. Then `+` pops 6 and 4." },
+        explanation: "Popping 3 and 2 and pushing 6 leaves `4, 6`. Popping 6 and 4 and pushing 10 leaves `10`, the value of `4 + 2 × 3`. Each operator only ever needs the two most recent unfinished values, which is exactly what the top of a stack holds.",
       },
       {
         kind: "question",
@@ -483,6 +509,25 @@ simplify("/home//kai/./docs/../photos/")   # "/home/kai/photos"
           hint: "A waiting day is popped by a lower price. What does the stack look like if nothing has been popped?",
         },
         explanation: "Pop while the top's price is **greater** than the new one; what remains is increasing from bottom to top. Flip the comparison and you flip the order.",
+      },
+      {
+        kind: "question",
+        title: "Who stops waiting",
+        body: "Fill in the blanks of the next-higher-price loop.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `res, stack = [0] * len(prices), []
+for i, x in enumerate(prices):
+    while stack and prices[stack[-1]] ___ x:
+        j = stack.pop()
+        res[j] = ___
+    stack.append(i)`,
+          answers: [["<"], ["i - j"]],
+          options: ["<", ">", "<=", "i - j", "j - i", "x"],
+          hint: "A waiting day stops waiting when today's price is strictly higher. Its answer is how many days it waited.",
+        },
+        explanation: "Every waiting day whose price is lower than `x` has found its answer today, `i - j` days later. Using `<` (not `<=`) means an equal price doesn't count as higher, so that day keeps waiting.",
       },
       {
         kind: "code",

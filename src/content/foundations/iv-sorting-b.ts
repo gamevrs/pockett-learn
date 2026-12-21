@@ -64,6 +64,12 @@ export const ivSortingLessonsB: ConceptLesson[] = [
         explanation: "Each pass is a stable bucket pass on one digit. Because ties keep the previous order, after pass p the numbers are sorted by their last p digits.",
       },
       {
+        kind: "explain",
+        title: "Buckets per digit",
+        body: "Here are the same seven numbers. Step through each pass and watch the numbers drop into ten buckets by one digit, then come out bucket by bucket **in the order they went in**. Try the preset with ties on a digit and follow two numbers that share one.",
+        widget: { type: "viz-lab", props: { sim: "lsd-radix-sort", input: "312, 45, 207, 518, 33, 140, 205" } },
+      },
+      {
         kind: "question",
         title: "Why stable?",
         body: "Why must every pass of radix sort be stable?",
@@ -284,6 +290,27 @@ return lo
         explanation: "About log₂ R guesses, each an O(n) check: **O(n log R)**. With R up to 10⁹ that is only about 30 passes.",
       },
       {
+        kind: "question",
+        title: "The lower bound",
+        body: "Fill in the blanks of the lower bound: the first index whose value is at least x.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `lo, hi = 0, len(a)
+while lo < hi:
+    mid = (lo + hi) // 2
+    if a[mid] < x:
+        lo = ___
+    else:
+        hi = ___
+return lo`,
+          answers: [["mid + 1"], ["mid"]],
+          options: ["mid + 1", "mid", "mid - 1", "lo + 1", "hi - 1"],
+          hint: "If a[mid] is too small, mid can't be the answer. If it is big enough, mid might be the answer, so keep it in the window.",
+        },
+        explanation: "When `a[mid] < x`, mid and everything left of it are too small: `lo = mid + 1`. Otherwise mid could be the first big-enough value, so `hi = mid` keeps it inside the half-open window `[lo, hi)`. Writing `hi = mid - 1` would skip the answer.",
+      },
+      {
         kind: "code",
         title: "Prices in a range",
         body: P(
@@ -444,6 +471,12 @@ T(n) = T(n/2) + O(n)     -> O(n)         quickselect, on average
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "Each call asks for half the exponent, rounded down, and finishes only after that call has returned." },
         explanation: "One call per halving: T(n) = T(n/2) + O(1), which is **O(log n)** multiplications. Calling `power` **twice** for the half would be T(n) = 2T(n/2) + O(1) = O(n) again, so compute `half` once.",
+      },
+      {
+        kind: "explain",
+        title: "Recursion trees",
+        body: "The lab draws the calls as a tree. Run **Fast power** with x = 3 and e = 13: five calls in a line, one per halving. Then run **Merge sort T(n)**, where each call splits into two, and try the **Master theorem** button with a = 2, b = 2, d = 1 to see where n log n comes from.",
+        widget: { type: "viz-lab", props: { sim: "recursion-tree", allow: ["power", "merge-sort", "master"] } },
       },
       {
         kind: "question",

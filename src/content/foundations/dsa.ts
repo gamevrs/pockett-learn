@@ -296,6 +296,12 @@ def has_duplicate(items):
       },
       {
         kind: "explain",
+        title: "Shifts and spare room",
+        body: "Here are the same five items in an **array list**: an array with spare cells at the back. Add at the front or at an index and count how many items shift. Then keep adding at the back until the spare room runs out, and watch every item get copied to a bigger array.",
+        widget: { type: "viz-lab", props: { sim: "array-list", input: "3, 8, 5, 1, 6", task: "Add **25** at the front: how many items move? Then add at the back until the array grows." } },
+      },
+      {
+        kind: "explain",
         title: "Linked by arrows",
         body: "A **linked list** keeps each item in its own **node**, wherever memory is free. Each node holds its value and the **address of the next node**: an arrow. The list only remembers where the first node, the **head**, is.\n\nInserting at the front is easy: make a node, point it at the old head, move head. Nobody shifts. Try it, and try reading the end.",
         widget: { type: "dsa-arraylist", props: { show: "list", ops: ["insert", "read"], items: [3, 8, 5, 1, 6] } },
@@ -413,6 +419,12 @@ to_list(a)   # [3, 8, 5]
         explanation: "After pushing 1, 2, 3 the top is 3, so the first pop gives **3**. Push 4: it's the new top, so the next pop gives **4**. Then 2 is on top: **2**. Only 1 is left.",
       },
       {
+        kind: "explain",
+        title: "Replay it",
+        body: "Check your prediction in the lab. Push and pop the same values and watch which end every pop takes from. Then try your own order: whatever you do, the last value pushed is always the first one out.",
+        widget: { type: "viz-lab", props: { sim: "stack", input: "", allow: ["push", "pop", "peek"], task: "Push **1**, **2**, **3**, pop, push **4**, then pop twice. Did they come out as 3, 4, 2?" } },
+      },
+      {
         kind: "question",
         title: "You've met one already",
         body: "Remember the **call stack**? `main()` calls `a()`, which calls `b()`. Which function finishes first?",
@@ -457,6 +469,25 @@ to_list(a)   # [3, 8, 5]
         },
         question: { type: "widget", hint: "A stack gives back the newest item first; a queue gives back the oldest.", goal: { placed: { back: "stack", undo: "stack", brackets: "stack", support: "queue", playlist: "queue", server: "queue" } } },
         explanation: "**Stacks** fit anything that returns to the most recent thing: going back, undoing, closing the most recently opened bracket. **Queues** fit anything that should be served in arrival order: callers, songs, requests.",
+      },
+      {
+        kind: "question",
+        title: "A queue in Python",
+        body: "Fill in the blanks so `jobs` works as a print queue: jobs join at the back and the oldest one comes out first.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `from collections import deque
+
+jobs = deque()
+jobs.___("essay.pdf")
+jobs.append("photo.jpg")
+first = jobs.___()      # "essay.pdf"`,
+          answers: [["append"], ["popleft"]],
+          options: ["append", "appendleft", "pop", "popleft", "push", "shift"],
+          hint: "A queue adds at one end and removes from the other. `deque` names its ends left and right.",
+        },
+        explanation: "`append` adds at the right (the back) and `popleft` removes from the left (the front), both in O(1). `pop()` would take from the back and make it a stack.",
       },
       {
         kind: "code",
@@ -558,6 +589,19 @@ to_list(a)   # [3, 8, 5]
         widget: { type: "dsa-hashmap", props: { initial: ANIMALS8, allowResize: true } },
         question: { type: "widget", hint: "Use the grow button until no bucket holds more than one key.", goal: { bucketsMin: 16, longestMax: 1 }, prompt: "Grow the map until no bucket holds more than one key." },
         explanation: "With 16 buckets, `% 16` spreads these keys out and every one sits alone. Python's `dict` grows by itself whenever it gets about two-thirds full, so chains stay short and lookups stay about **O(1)** on average. (Inside, Python handles collisions by probing for a nearby free slot rather than chaining, but the idea is the same.)",
+      },
+      {
+        kind: "question",
+        title: "Buckets in the lab",
+        body: "This lab's hash map stores **number** keys and picks a bucket with `key % buckets`: the same idea as the letter sums, with a simpler hash. Insert and find a few keys and watch which chain each one walks. Then answer two practice questions.",
+        widget: { type: "viz-lab", props: { sim: "hash-chaining", input: "12, 7, 33, 18, 25, 41", allow: ["insert", "find", "delete"], practice: ["bucket", "find-compares"] } },
+        question: {
+          type: "widget",
+          goal: { practiceCorrect: 2 },
+          prompt: "Answer two practice questions correctly.",
+          hint: "The bucket is the key modulo the number of buckets. A find only compares the keys in that one bucket's chain.",
+        },
+        explanation: "Every key lands in exactly one bucket, so a lookup does one hash and then compares only the few keys chained there. That's why a hash map stays fast as long as the chains stay short, and why it grows before they get long.",
       },
       {
         kind: "question",
@@ -684,6 +728,29 @@ to_list(a)   # [3, 8, 5]
         body: "Here is the idea as a recipe. Two markers, `lo` and `hi` (low and high), are the first and last positions that could still hold the target. Repeat:\n\n- Pick the middle position: `mid = (lo + hi) // 2`. (`//` divides and drops the leftover part, so 15 // 2 is 7.)\n- If the item at `mid` is the target, you are done: return `mid`.\n- If the item is **too small**, everything up to `mid` is ruled out, so move `lo` to `mid + 1`.\n- If the item is **too big**, move `hi` to `mid - 1`.\n- If `lo` ends up past `hi`, nothing is left to check: the target is missing, return -1.\n\nLet's find **61** in this list of 15 items (positions 0 to 14):\n\n~~~text\n[3, 8, 12, 17, 21, 29, 33, 42, 50, 56, 61, 68, 74, 81, 95]\n~~~\n\n| Round | lo | hi | mid | item at mid | Decision |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 0 | 14 | 7 | 42 | too small, so lo = 8 |\n| 2 | 8 | 14 | 11 | 68 | too big, so hi = 10 |\n| 3 | 8 | 10 | 9 | 56 | too small, so lo = 10 |\n| 4 | 10 | 10 | 10 | 61 | found! return 10 |\n\nFour rounds, just like your four looks with the cards. `while lo <= hi:` is the loop that keeps going as long as something is left to check.",
       },
       {
+        kind: "question",
+        title: "The middle line",
+        body: "Fill in the two missing pieces of binary search.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `lo, hi = 0, len(items) - 1
+while lo <= hi:
+    mid = ___
+    if items[mid] == target:
+        return mid
+    if items[mid] < target:
+        lo = ___
+    else:
+        hi = mid - 1
+return -1`,
+          answers: [["(lo + hi) // 2", "(hi + lo) // 2", "lo + (hi - lo) // 2"], ["mid + 1"]],
+          options: ["(lo + hi) // 2", "(lo + hi) / 2", "len(items) // 2", "mid + 1", "mid", "mid - 1"],
+          hint: "The middle of the part still in play sits halfway between lo and hi, and must be a whole number. If the middle is too small, the target is to its right.",
+        },
+        explanation: "`mid = (lo + hi) // 2` is the middle of the range still in play; `/` would give a float, which can't index a list. If `items[mid]` is too small, the target can only be right of mid, so `lo = mid + 1`: mid itself is already ruled out.",
+      },
+      {
         kind: "code",
         title: "Write binary search",
         body: "`binary_search(items, target)` should return the index of `target` in the sorted list `items`, or -1 if it's missing. The starter is linear search: correct, but it reads far too many items. Keep two markers, `lo` and `hi`, around the part that could still hold the target, and check the middle each time.\n\nThe tests search a list of 100,000 numbers and count how many items you read: 40 at most.",
@@ -804,6 +871,12 @@ assert _Counting.reads <= 40, f"Your search read {_Counting.reads} items. Binary
         widget: { type: "dsa-sort", props: { algorithm: "merge", values: [5, 2, 8, 1, 9, 3, 7, 4] } },
       },
       {
+        kind: "explain",
+        title: "Merge sort in the lab",
+        body: "Here are the same eight values. Step through the splits and the merges, and watch each merge compare only the **front** items of its two halves. Then try a list that is already sorted, or one in reverse: merge sort does about the same work either way.",
+        widget: { type: "viz-lab", props: { sim: "merge-sort", input: "5, 2, 8, 1, 9, 3, 7, 4" } },
+      },
+      {
         kind: "question",
         title: "One merge",
         body: "How many comparisons does it take to merge [1, 4, 7] and [2, 3, 9]?",
@@ -817,6 +890,28 @@ assert _Counting.reads <= 40, f"Your search read {_Counting.reads} items. Binary
         widget: { type: "dsa-sort", props: { table: true, initialN: 64 }, live: true },
         question: { type: "choice", options: ["About 500 billion (n²/2)", "About 20 million (n log₂ n)", "About 1 million (n)", "About 20 (log₂ n)"], answer: 1 },
         explanation: "n log₂ n ≈ 1,000,000 × 20 = **20 million**. Selection sort would need about 500 billion, some 25,000 times more. In fact no sort that works by comparing items can beat about n log n comparisons in the worst case.",
+      },
+      {
+        kind: "question",
+        title: "The heart of the merge",
+        body: "Fill in the blanks of the merge step.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `while i < len(a) and j < len(b):
+    if a[i] ___ b[j]:
+        result.append(a[i])
+        i += 1
+    else:
+        result.append(b[j])
+        j += 1
+result.extend(___)
+result.extend(b[j:])`,
+          answers: [["<=", "<"], ["a[i:]"]],
+          options: ["<=", ">=", "==", "a[i:]", "a[:i]", "b[j]"],
+          hint: "Take the smaller front item. When the loop stops, one list still has items left: add the rest of it.",
+        },
+        explanation: "Taking `a[i]` when it is `<=` `b[j]` puts the smaller front item next, and on a tie keeps the item from `a` first, which keeps the sort **stable**. When one list runs out the other's leftovers are already sorted and all bigger, so `a[i:]` and `b[j:]` go on the end as they are.",
       },
       {
         kind: "code",
@@ -933,11 +1028,38 @@ Documents
         explanation: "Start in the middle: 30 as the root, then 20 and 40, then 10 and 50 (or 10 then 20, and so on). Real libraries use **self-balancing** trees, such as red-black and AVL trees, which rearrange themselves on every insert so the levels stay near log₂ n.",
       },
       {
+        kind: "explain",
+        title: "Search, delete and walk",
+        body: "The lab holds the tree from earlier. Find a value that isn't there and see where the search gives up. Then delete a node and watch how the tree keeps its smaller-left, bigger-right rule.",
+        widget: { type: "viz-lab", props: { sim: "bst", input: "50, 30, 70, 20, 40, 60, 80", task: "Find **35**. Then delete **30**, which has two children: which value moves into its place?" } },
+      },
+      {
         kind: "question",
         title: "A million values",
         body: "A perfectly balanced BST holds 1,000,000 values. About how many comparisons does a search need, at most?",
         question: { type: "choice", options: ["About 1,000", "About 20", "About 500,000", "About 1,000,000"], answer: 1 },
         explanation: "Each level doubles the room: 20 levels hold over a million nodes (2²⁰ − 1), so about **20** comparisons. That matches binary search on a sorted list, but a tree can also **insert** in O(log n), with no shifting.",
+      },
+      {
+        kind: "question",
+        title: "Insert into a BST",
+        body: "This `insert` returns the tree with `value` added. Fill in the blanks so smaller values go left and bigger ones go right.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def insert(node, value):
+    if node is None:
+        return {"value": value, "left": None, "right": None}
+    if value ___ node["value"]:
+        node["left"] = insert(node["left"], value)
+    else:
+        node["right"] = insert(___, value)
+    return node`,
+          answers: [["<"], ["node[\"right\"]"]],
+          options: ["<", ">", "==", "node[\"left\"]", "node[\"right\"]", "node"],
+          hint: "The left branch is for smaller values. The right branch recurses into the right child.",
+        },
+        explanation: "Going left when `value < node[\"value\"]` and right otherwise is the BST rule, applied once per level. The recursion reaches an empty spot (`None`), puts a new node there, and each call hands its node back so the parent's link stays in place.",
       },
       {
         kind: "code",
@@ -1073,6 +1195,12 @@ graph = {
       },
       {
         kind: "explain",
+        title: "BFS with the queue showing",
+        body: "Here is the same map. Run BFS from **A** and watch the queue: every node goes in once, when it is first discovered, and comes out in that order. The number under each node is its distance from the start. Try starting from **H**, or edit the edges.",
+        widget: { type: "viz-lab", props: { sim: "bfs", input: "A-B, A-C, B-D, B-F, C-D, C-E, D-F, D-G, E-G, F-H, G-H\nA@8/50, B@30/16, C@30/84, D@52/46, E@56/88, F@74/16, G@78/74, H@93/44" } },
+      },
+      {
+        kind: "explain",
         title: "A grid is a graph",
         body: "A grid is a graph too: each open cell is a node with edges to the cells up, down, left and right. BFS on a grid spreads out like a ripple, and the number in each cell is its distance from **S**. Step it.",
         widget: { type: "dsa-grid", props: { map: ["S.....", ".##.#.", "...#..", ".#...G"] } },
@@ -1092,6 +1220,23 @@ graph = {
         widget: { type: "dsa-grid", props: { map: ["S......", ".......", ".......", ".......", ".......", "......G"], editable: true } },
         question: { type: "widget", hint: "Add walls that block the short way but leave a longer way round open.", goal: { distanceMin: 15 }, prompt: "Make the shortest path 15 moves or longer." },
         explanation: "A wall that blocks the direct way forces a detour, and BFS finds the shortest detour around it. Wall G off completely and the frontier (the cells waiting to be explored) empties before reaching it: BFS can also prove there's **no** route.",
+      },
+      {
+        kind: "question",
+        title: "One edge further",
+        body: "This is the inner loop of BFS. Fill in the distance of a newly found neighbour `nb`.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `node = queue.popleft()
+for nb in graph[node]:
+    if nb not in dist:
+        dist[nb] = ___
+        queue.append(nb)`,
+          answers: [["dist[node] + 1", "1 + dist[node]"]],
+          hint: "A neighbour is one edge further from the start than the node you reached it from.",
+        },
+        explanation: "`dist[nb] = dist[node] + 1`: the neighbour is one edge past `node`. Because BFS takes nodes in order of distance, the first time it sees `nb` is along a shortest route, so the `if nb not in dist` check keeps that first value.",
       },
       {
         kind: "code",
