@@ -16,6 +16,7 @@ const ICON_BTN = "grid h-10 w-10 place-items-center rounded-md text-ink-2 transi
 const LINKS = [
   { href: "/learn", label: "Foundations" },
   { href: "/projects", label: "Projects" },
+  { href: "/visualize", label: "Visualize" },
   { href: "/dashboard", label: "Progress" },
   { href: "/playground", label: "Sandbox" },
 ];

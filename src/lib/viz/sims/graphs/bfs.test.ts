@@ -18,7 +18,13 @@ function visitOrder(g: VizGraph, s: string): string[] {
   const nb = (u: string) => g.edges.flatMap(([a, b]) => (a === u ? [b] : b === u ? [a] : [])).sort();
   const seen = new Set([s]);
   const q = [s];
-  for (let i = 0; i < q.length; i++) for (const v of nb(q[i])) if (!seen.has(v)) seen.add(v), q.push(v);
+  for (let i = 0; i < q.length; i++) {
+    for (const v of nb(q[i])) {
+      if (seen.has(v)) continue;
+      seen.add(v);
+      q.push(v);
+    }
+  }
   return q;
 }
 
