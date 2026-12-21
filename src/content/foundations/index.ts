@@ -42,6 +42,10 @@ import { ivShellModule } from "./iv-shell.ts";
 import { ivConcurrencyModule } from "./iv-concurrency.ts";
 import { ivJavascriptModule } from "./iv-javascript.ts";
 import { ivPandasModule } from "./iv-pandas.ts";
+import { ivBalancedModule } from "./iv-balanced.ts";
+import { ivHashingModule } from "./iv-hashing.ts";
+import { ivFlowsModule } from "./iv-flows.ts";
+import { ivHardModule } from "./iv-hard.ts";
 
 /** The Foundations track: from a single bit to design patterns, every step interactive. */
 export const FOUNDATIONS: Track = {
@@ -107,6 +111,10 @@ export const FOUNDATIONS: Track = {
     ivMathModule,
     ivStringsModule,
     ivRangesModule,
+    ivBalancedModule,
+    ivHashingModule,
+    ivFlowsModule,
+    ivHardModule,
     ivDatabaseModule,
     ivShellModule,
     ivConcurrencyModule,
