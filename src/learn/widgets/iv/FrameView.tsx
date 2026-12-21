@@ -84,7 +84,8 @@ const ROLE_NODE: Record<Role, { fill: string; stroke: string; ink: string; dash?
   found: { fill: "var(--good)", stroke: "transparent", ink: "var(--bg)" },
   removed: { fill: "var(--surface)", stroke: "var(--bad)", ink: "var(--ink)", dash: "1.4 0.9" },
   swap: { fill: "var(--primary)", stroke: "var(--brand)", ink: "var(--primary-ink)" },
-  compare: { fill: "var(--brand-soft)", stroke: "var(--brand)", ink: "var(--ink)" },
+  // opaque, so edges never show through the node
+  compare: { fill: "color-mix(in srgb, var(--brand) 16%, var(--surface))", stroke: "var(--brand)", ink: "var(--ink)" },
   pivot: { fill: "var(--ink)", stroke: "transparent", ink: "var(--bg)" },
   sorted: { fill: "color-mix(in srgb, var(--good) 14%, var(--surface))", stroke: "color-mix(in srgb, var(--good) 55%, transparent)", ink: "var(--ink)" },
 };
