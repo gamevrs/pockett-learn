@@ -10,7 +10,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { LogBox, StyleSheet } from 'react-native';
+import { LogBox, Platform, StyleSheet } from 'react-native';
 
 import { AppEffects } from '~/components/AppEffects';
 import { UpdateGate } from '~/components/UpdateGate';
@@ -71,6 +71,8 @@ function Root() {
         <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
         <Stack.Screen name="lesson/[id]" options={{ headerShown: true, presentation: 'fullScreenModal', gestureEnabled: false, title: '' }} />
         <Stack.Screen name="playground" options={{ headerShown: true, title: 'Playground', presentation: 'fullScreenModal', gestureEnabled: false }} />
+        <Stack.Screen name="visualize/index" options={{ headerShown: true, title: 'Visual Lab', headerTransparent: Platform.OS === 'ios' }} />
+        <Stack.Screen name="visualize/[slug]" options={{ headerShown: true, presentation: 'fullScreenModal', gestureEnabled: false, title: '' }} />
         <Stack.Screen name="auth" options={{ presentation: 'modal' }} />
       </Stack>
       <UpdateGate />

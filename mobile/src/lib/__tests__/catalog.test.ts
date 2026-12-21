@@ -1,5 +1,5 @@
 import fixture from '../../fixtures/catalog.json';
-import { completionOf, indexCatalog, isAiCourse, isCatalog, lessonForPath, pathLessons, pathsOf, searchLessons, shortPartTitle, type Catalog } from '../catalog';
+import { completionOf, indexCatalog, isAiCourse, isCatalog, lessonForPath, pathLessons, pathsOf, searchLessons, shortPartTitle, simGroups, visualLabOf, type Catalog } from '../catalog';
 
 const catalog = fixture as Catalog;
 const index = indexCatalog(catalog);
@@ -72,5 +72,30 @@ describe('catalog', () => {
   it('shortens part titles at the colon', () => {
     expect(shortPartTitle('Hardware: how the CPU, memory and GPU really work')).toBe('Hardware');
     expect(shortPartTitle('Plain')).toBe('Plain');
+  });
+});
+
+describe('visual lab', () => {
+  const sim = (slug: string, category = 'sorting') => ({ slug, title: `Sim ${slug}`, summary: 'Shows a thing', category, categoryTitle: category === 'sorting' ? 'Sorting' : 'Trees', kind: 'algorithm', path: `/visualize/${slug}` });
+
+  it('is optional: an old catalog still validates and has no lab', () => {
+    expect(isCatalog(catalog)).toBe(true);
+    expect(visualLabOf({ ...catalog, visualLab: undefined })).toBeNull();
+  });
+
+  it('ignores a malformed lab without rejecting the catalog', () => {
+    for (const bad of [null, 'x', { path: '/visualize' }, { path: 1, sims: [] }, { path: '/visualize', sims: [{ slug: 1 }] }]) {
+      const c = { ...catalog, visualLab: bad } as unknown as Catalog;
+      expect(isCatalog(c)).toBe(true);
+      expect(visualLabOf(c)).toBeNull();
+    }
+  });
+
+  it('keeps good sims, groups them by category and searches', () => {
+    const lab = visualLabOf({ ...catalog, visualLab: { path: '/visualize', sims: [sim('a'), { slug: 5 }, sim('b', 'trees'), sim('c')] } } as unknown as Catalog)!;
+    expect(lab.sims.map((s) => s.slug)).toEqual(['a', 'b', 'c']);
+    expect(simGroups(lab.sims).map((g) => [g.title, g.sims.length])).toEqual([['Sorting', 2], ['Trees', 1]]);
+    expect(simGroups(lab.sims, 'trees').map((g) => g.id)).toEqual(['trees']);
+    expect(simGroups(lab.sims, 'zzz')).toEqual([]);
   });
 });
