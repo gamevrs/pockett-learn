@@ -121,6 +121,15 @@ export const ivPointersLessonsB: ConceptLesson[] = [
         explanation: "With `head = 1` and `count = 4`, the next slot is (1 + 4) % 5 = 0. The `%` lets the queue run forever in the same 5 slots, and the oldest item is still `b`, at `head`.",
       },
       {
+        kind: "explain",
+        title: "A ring that grows",
+        body: "The lab's queue sits on a circular array of 4 cells. It starts with 1, 2 and 3 queued and one dequeue already done, so cell 0 is free. Enqueue and watch the back wrap round into cell 0 instead of shifting anything. Fill it up and the next enqueue copies everything into a bigger array, front item first.",
+        widget: {
+          type: "viz-lab",
+          props: { sim: "queue", input: "1, 2, 3", ops: [{ op: "dequeue" }], allow: ["enqueue", "dequeue", "peek"], task: "Enqueue **4** and **5**: where does 5 land? Then enqueue once more." },
+        },
+      },
+      {
         kind: "question",
         title: "Where does it go?",
         body: "A ring buffer has capacity 8, `head = 6` and `count = 5`. At which index will the next push be written?",
@@ -280,6 +289,19 @@ class RecentLog:
       },
       {
         kind: "question",
+        title: "Run the deque yourself",
+        body: "The lab's deque holds the **values** 4 and 2, front first: the state after the first two items of `[4, 2, 12, 3, …]`. Bring in **12** and then **3** the way the monotonic queue does: first drop every smaller value from the back, then add the new one at the back. (The real code stores indexes; values are easier to read here.)",
+        widget: { type: "viz-lab", props: { sim: "deque", input: "4, 2", allow: ["add-last", "remove-last", "remove-first", "peek"], task: "Process **12**, then **3**." } },
+        question: {
+          type: "widget",
+          goal: { stateEquals: [12, 3] },
+          prompt: "Get the deque to what the monotonic queue holds after 12 and 3.",
+          hint: "12 is bigger than both 2 and 4, so both leave from the back before 12 joins. 3 is smaller than 12, so it just joins behind it.",
+        },
+        explanation: "12 removes 2 and then 4, because neither can ever be a window maximum again while 12 is in the window. 3 is smaller, so it waits behind 12: the deque is `12, 3`, still decreasing from front to back, and the front is the window's maximum.",
+      },
+      {
+        kind: "question",
         title: "Indexes, not values",
         body: "Why does the deque store indexes instead of the values themselves?",
         question: {
@@ -297,6 +319,24 @@ class RecentLog:
         body: "For 10 numbers and k = 4, how many maximums does the function return?",
         question: { type: "number", answer: 7, unit: "maximums", hint: "Windows start at index 0, 1, … up to the last start that still fits 4 items." },
         explanation: "The last window starts at 10 − 4 = 6, so starts 0 to 6 give **7** windows: n − k + 1.",
+      },
+      {
+        kind: "question",
+        title: "Out of the window",
+        body: "The front of the deque must leave once its index falls out of the window of the last k items. Fill in the test.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `for i, x in enumerate(nums):
+    while dq and nums[dq[-1]] <= x:
+        dq.pop()
+    dq.append(i)
+    if dq[0] <= ___:
+        dq.popleft()`,
+          answers: [["i - k"]],
+          hint: "The window ending at i holds indexes i - k + 1 to i. Which index is the first one too old?",
+        },
+        explanation: "The window ending at `i` covers `i - k + 1 .. i`, so an index of `i - k` or less is outside it. Only the front can be that old, because the deque holds indexes in increasing order.",
       },
       {
         kind: "code",
@@ -434,6 +474,19 @@ while fast and fast.next:        # check both before jumping two
       },
       {
         kind: "question",
+        title: "Reverse it in the lab",
+        body: "The lab holds the list 1 → 2 → 3 → 4. Run **Reverse** and step through it: each step re-points one arrow, using the same `prev`, `cur` and `nxt` as the trace. Then add or remove nodes and reverse again.",
+        widget: { type: "viz-lab", props: { sim: "singly-linked-list", input: "1, 2, 3, 4", allow: ["reverse", "add-front", "add-back", "remove-front", "find"] } },
+        question: {
+          type: "widget",
+          goal: { ran: "reverse" },
+          prompt: "Reverse the list and step through it.",
+          hint: "Save `cur.next` first. Once `cur.next` points back at `prev`, that saved node is the only way forward.",
+        },
+        explanation: "Reversing touches each node once and changes one pointer per node: O(n) time and O(1) extra memory. The old head ends up pointing at nothing, and `prev` is left on the new head.",
+      },
+      {
+        kind: "question",
         title: "Why they meet",
         body: "In Floyd's cycle detection, `slow` moves 1 step and `fast` moves 2. Why must they meet if the list has a loop?",
         question: {
@@ -451,6 +504,24 @@ while fast and fast.next:        # check both before jumping two
         body: "A list has 7 nodes. `slow` and `fast` start at the head and the loop runs `while fast and fast.next`. How many steps does `slow` take before the loop stops?",
         question: { type: "number", answer: 3, unit: "steps", hint: "fast visits nodes 0, 2, 4, 6. When it's on the last node, fast.next is None." },
         explanation: "`fast` goes 0 → 2 → 4 → 6 in three steps and then stops, so `slow` took **3** steps and sits on node 3, the middle of 0..6.",
+      },
+      {
+        kind: "question",
+        title: "Slow and fast",
+        body: "Fill in the blanks so `slow` stops at the middle of the list.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `slow = fast = head
+while fast and fast.next:
+    slow = ___
+    fast = ___
+return slow`,
+          answers: [["slow.next"], ["fast.next.next"]],
+          options: ["slow.next", "slow.next.next", "fast.next", "fast.next.next", "head", "None"],
+          hint: "One pointer moves one node per step, the other two nodes.",
+        },
+        explanation: "`fast` covers two nodes for every one `slow` covers, so when `fast` runs off the end, `slow` is halfway. The loop test checks `fast.next` too, so `fast.next.next` never reads past the end.",
       },
       {
         kind: "code",
@@ -566,6 +637,12 @@ HEAD <-> A <-> B <-> C <-> TAIL        index = {"A": node A, "B": node B, ...}
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "After the removal, A and C must point at each other." },
         explanation: "A's `next` becomes C and C's `prev` becomes A. Thanks to the sentinels, B always has both neighbours, even if it were the only real node.",
+      },
+      {
+        kind: "explain",
+        title: "Unlink a node in the lab",
+        body: "Here the nodes hold 1, 2 and 3 in place of A, B and C. Remove at index **1** and watch exactly two pointers change: the neighbours' `next` and `prev` skip the middle node. Then add a node back at index 1 and count the pointers that insert sets.",
+        widget: { type: "viz-lab", props: { sim: "doubly-linked-list", input: "1, 2, 3" } },
       },
       {
         kind: "question",

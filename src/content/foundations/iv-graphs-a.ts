@@ -143,6 +143,12 @@ def build(n, edges):
           "\n\n| Storage | Space | Neighbours of u | Is (u, v) an edge? |\n| --- | --- | --- | --- |\n| Edge list | O(E) | O(E) | O(E) |\n| Adjacency list | O(V + E) | O(degree of u) | O(degree of u) |\n| Adjacency matrix (V × V grid of 0/1) | O(V²) | O(V) | O(1) |\n\nUse the list by default. A matrix only pays off when the graph is small or **dense** (almost every pair is linked).",
       },
       {
+        kind: "explain",
+        title: "One graph, three ways",
+        body: "The lab shows one graph as a drawing, an adjacency list and an adjacency matrix at once. Ask for a node's neighbours and for one edge, and compare what each storage has to read. Add and remove edges, or switch to one-way edges and see the matrix lose its symmetry.",
+        widget: { type: "viz-lab", props: { sim: "graph-representations", input: "A-B, A-C, B-D, C-D, E-F\nA@8/22, B@32/8, C@12/82, D@36/64, E@58/18, F@86/10" } },
+      },
+      {
         kind: "question",
         title: "Pick the storage",
         body: "A social app has 100,000 users and 300,000 friendships. You need to visit each user's friends many times. How do you store the graph?",
@@ -346,6 +352,19 @@ count_groups(3, [])                 # 3
       },
       {
         kind: "question",
+        title: "Kahn's algorithm in the lab",
+        body: "The lab holds the six build steps. Run the sort with Kahn's method, then with the DFS method, and compare the orders: both are valid. Then answer two practice questions.",
+        widget: { type: "viz-lab", props: { sim: "topological-sort", input: "D>A, F>A, F>C, A>E, C>E, E>B\nD@8/20, F@8/80, A@38/20, C@38/80, E@66/50, B@92/50", practice: ["kahn-order", "stuck-count"] } },
+        question: {
+          type: "widget",
+          goal: { practiceCorrect: 2 },
+          prompt: "Answer two practice questions correctly.",
+          hint: "Kahn's queue holds the nodes with in-degree 0. Taking one out lowers the in-degree of each node it points to.",
+        },
+        explanation: "A node enters the queue only once everything that points to it is done, so the order always respects the arrows. If the queue empties early, the nodes left over all wait on each other: that's a cycle.",
+      },
+      {
+        kind: "question",
         title: "Stuck halfway",
         body: "On a graph of 7 tasks, Kahn's algorithm stops with only 4 tasks in its order and an empty queue. What does that tell you?",
         question: {
@@ -384,6 +403,25 @@ count_groups(3, [])                 # 3
           hint: "Think about `u → v`: when DFS is at u, can u finish before v does?",
         },
         explanation: "For an edge `u → v` in a DAG, v always finishes before u (either DFS goes into v from u, or v was already finished). So in the **reversed** list, u comes before v. A node that is still \"in progress\" when you reach it again means a cycle.",
+      },
+      {
+        kind: "question",
+        title: "Ready to go",
+        body: "Fill in the test that decides when a node joins Kahn's queue.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `while queue:
+    u = queue.popleft()
+    order.append(u)
+    for v in adj[u]:
+        indeg[v] -= 1
+        if ___:
+            queue.append(v)`,
+          answers: [["indeg[v] == 0", "not indeg[v]", "indeg[v] < 1"]],
+          hint: "A node is ready once nothing still points into it.",
+        },
+        explanation: "`indeg[v]` counts the prerequisites of v that are not finished yet. When it reaches 0, everything v depends on is already in `order`, so v can go next.",
       },
       {
         kind: "code",
@@ -556,6 +594,12 @@ def union(a, b):
         explanation: "Hanging the smaller tree under the bigger root means a node only gets deeper when its group at least doubles, so no path is longer than log₂ n. Path compression then flattens whatever `find` walks over.",
       },
       {
+        kind: "explain",
+        title: "Union your own sets",
+        body: "The lab holds the trace's five unions, with union by size and path compression on. Run them all, or union any two items yourself. Then turn **Path compression** off, or link by **Rank**, and compare the trees you get.",
+        widget: { type: "viz-lab", props: { sim: "union-find", input: "0-1, 2-3, 3-1, 4-5, 5-0", ops: [{ op: "rules", params: { by: "size", compress: "on" } }] } },
+      },
+      {
         kind: "question",
         title: "Why size matters",
         body: "Without union by size, what can go wrong if you always do `parent[ra] = rb`?",
@@ -595,6 +639,33 @@ def union(a, b):
           hint: "Union-find has a `union`. Does it have the opposite?",
         },
         explanation: "Union-find only merges. If links are removed, either process the events **backwards** (removals become additions) or use a different tool. That reverse trick is a common interview twist.",
+      },
+      {
+        kind: "question",
+        title: "Find and link",
+        body: "Fill in the blanks of `find` (with path halving) and of union by size.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def find(x):
+    while parent[x] != x:
+        parent[x] = ___
+        x = parent[x]
+    return x
+
+def union(a, b):
+    ra, rb = find(a), find(b)
+    if ra == rb:
+        return False
+    if size[ra] < size[rb]:
+        ra, rb = rb, ra
+    parent[___] = ra
+    size[ra] += size[rb]
+    return True`,
+          answers: [["parent[parent[x]]"], ["rb"]],
+          hint: "Path halving points x at its grandparent. After the swap, ra is the bigger root, so the other root goes under it.",
+        },
+        explanation: "`parent[x] = parent[parent[x]]` skips a level on every step, so paths keep getting shorter. The swap makes `ra` the bigger tree, and hanging `rb` under it keeps every path O(log n) long even before compression.",
       },
       {
         kind: "code",
@@ -741,6 +812,12 @@ groups_after_each(4, [(0, 1), (2, 3), (1, 0), (1, 2)])   # [3, 2, 2, 1]
         explanation: "Dijkstra settles nodes in order of distance: S, B, A, C, D, E. Each node is final the moment it is popped, because every other route would have to leave from a node at least as far away.",
       },
       {
+        kind: "explain",
+        title: "Dijkstra in the lab",
+        body: "Here are the same roads from S. Run Dijkstra, then set **Queue as** to *Binary heap* to see the stale entries it skips. Then change a weight, say B-A to 5, and predict which distances change before you run it again.",
+        widget: { type: "viz-lab", props: { sim: "dijkstra", input: "S-A:4, S-B:1, B-A:2, A-C:1, B-C:5, C-D:3, B-D:8, D-E:1, C-E:6\nS@8/50, A@34/12, B@34/88, C@62/38, D@66/90, E@92/56" } },
+      },
+      {
         kind: "question",
         title: "A negative road",
         body: "Why can Dijkstra give the wrong answer when one edge has a negative weight?",
@@ -794,6 +871,23 @@ for _ in range(n - 1):
         body: "Bellman-Ford runs on a graph with 6 nodes and no negative cycle. How many rounds of relaxing every edge are guaranteed to be enough?",
         question: { type: "number", answer: 5, hint: "How many edges can a shortest path use at most, if it never repeats a node?" },
         explanation: "A shortest path without repeated nodes has at most V − 1 = **5** edges, and each round fixes at least one more edge of it. That's also why a 6th round that still improves something proves a negative cycle.",
+      },
+      {
+        kind: "question",
+        title: "Relax every edge",
+        body: "Fill in the blanks of Bellman-Ford's main loop over a graph with `n` nodes.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `for _ in range(___):
+    for u, v, w in edges:
+        if dist[u] + w < dist[v]:
+            dist[v] = ___`,
+          answers: [["n - 1"], ["dist[u] + w", "w + dist[u]"]],
+          options: ["n - 1", "n", "len(edges)", "dist[u] + w", "dist[v] + w", "w"],
+          hint: "A shortest path without a negative cycle uses at most n - 1 edges. Relaxing means taking the cheaper route through u.",
+        },
+        explanation: "Each round fixes at least one more edge of every shortest path, and such a path has at most `n - 1` edges, so `n - 1` rounds are enough. Relaxing sets `dist[v] = dist[u] + w` whenever going through u is cheaper.",
       },
       {
         kind: "code",

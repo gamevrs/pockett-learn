@@ -72,6 +72,12 @@ export const ivRangesLessonsA: ConceptLesson[] = [
         explanation: "Any range splits into O(log n) nodes that are fully inside it, so a query adds a handful of stored sums instead of every value.",
       },
       {
+        kind: "explain",
+        title: "Queries and updates",
+        body: "The lab holds the same eight values. Query **2..6** to check your picks, then set one value and watch only its path to the root change. Try a range add too, which marks whole nodes lazily instead of touching every leaf.",
+        widget: { type: "viz-lab", props: { sim: "segment-tree", input: "5, 2, 8, 1, 4, 7, 3, 6" } },
+      },
+      {
         kind: "question",
         title: "Why not prefix sums?",
         body: "Prefix sums answer any range sum in O(1). What makes them a poor fit when values change often?",
@@ -285,6 +291,14 @@ class RangeSum:
       },
       {
         kind: "question",
+        title: "Jump through the tree",
+        body: "The lab holds the same values `a[1..8]`. Compute the **prefix sum** up to 7, then **Add** 2 at position 3, and compare the cells each one visits with the trace.",
+        widget: { type: "viz-lab", props: { sim: "fenwick-tree", input: "3, 1, 4, 1, 5, 9, 2, 6" } },
+        question: { type: "widget", goal: { ran: "add" }, prompt: "Run an Add and step through the cells it updates.", hint: "A prefix sum jumps down with `i -= i & -i`; an add jumps up with `i += i & -i`." },
+        explanation: "The prefix sum up to 7 reads cells 7, 6 and 4 and gets 25. Adding at 3 updates cells 3, 4 and 8: only the cells whose range contains position 3. Both walks take one step per bit, O(log n).",
+      },
+      {
+        kind: "question",
         title: "Lowest set bit",
         body: "Find the value of `12 & -12`.",
         question: { type: "number", answer: 4, hint: "Write 12 in binary and keep only its lowest 1 bit." },
@@ -328,6 +342,31 @@ class Fenwick:
           hint: "Fenwick cells are combined by adding and subtracting. Which operation can't be undone that way?",
         },
         explanation: "Sums can be split as `prefix(r) - prefix(l - 1)`, but minimums can't be subtracted, and raising a value can't be undone in the cells that stored the old minimum. Use a segment tree for range min/max.",
+      },
+      {
+        kind: "question",
+        title: "Which way to jump",
+        body: "Fill in the operators that move `i` through the tree (1-indexed inside).",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def add(self, i, delta):
+    i += 1
+    while i <= self.n:
+        self.tree[i] += delta
+        i ___ i & -i
+
+def prefix(self, i):
+    i += 1
+    s = 0
+    while i > 0:
+        s += self.tree[i]
+        i ___ i & -i
+    return s`,
+          answers: [["+="], ["-="]],
+          hint: "An update climbs to the bigger cells that cover position i; a prefix sum walks down towards 0.",
+        },
+        explanation: "`add` uses `i += i & -i` to reach every cell whose block contains position i, ending past n. `prefix` uses `i -= i & -i` to drop the lowest set bit each step, adding disjoint blocks until i is 0. Both take one step per bit: O(log n).",
       },
       {
         kind: "code",
@@ -463,6 +502,19 @@ class Fenwick:
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "Every get or put of a key moves it to the most-recent end; the leftmost key goes first." },
         explanation: "Reads count as use, and so do updates of an existing key. Forgetting either one is the most common LRU bug.",
+      },
+      {
+        kind: "question",
+        title: "Replay the cache",
+        body: "The lab's LRU cache holds keys 1, 2 and 3 with capacity 3: the trace's `a`, `b` and `c`. Do the trace's next four calls with numbers: `get(1)`, `put(4, 40)`, `put(3, 35)` and `put(5, 50)`. Predict each eviction before you step through it.",
+        widget: { type: "viz-lab", props: { sim: "lru-cache", input: "1, 2, 3", ops: [{ op: "set-capacity", params: { c: 3 } }], allow: ["get", "put"] } },
+        question: {
+          type: "widget",
+          goal: { stateEquals: [[5, 50], [3, 35], [4, 40]] },
+          prompt: "Run the four calls.",
+          hint: "A get or a put on a key moves it to the most recent end. A put of a new key into a full cache evicts the least recent one.",
+        },
+        explanation: "`get(1)` refreshes 1, so `put(4)` evicts 2. Updating 3 refreshes it too, so `put(5)` evicts 1. The cache ends as 5, 3, 4 from most to least recent: the trace's e, c, d. A hash map finds the node and a doubly linked list moves it, both in O(1).",
       },
       {
         kind: "question",

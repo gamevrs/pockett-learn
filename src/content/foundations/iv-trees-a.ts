@@ -370,6 +370,19 @@ class Node:
       },
       {
         kind: "question",
+        title: "All four walks",
+        body: "This tree has the same shape as the trace's, with numbers instead of letters: A is 40, B is 20, C is 60, D is 10, E is 30 and F is 70. Run **Traverse** in each order and watch the call stack (or the queue, for level order).",
+        widget: { type: "viz-lab", props: { sim: "bst", input: "40, 20, 60, 10, 30, 70", allow: ["traverse"] } },
+        question: {
+          type: "widget",
+          goal: { ran: "traverse" },
+          prompt: "Run at least one traversal and step through it.",
+          hint: "Pre-order writes a node before its children, in-order between them, post-order after them.",
+        },
+        explanation: "Pre-order gives 40 20 10 30 60 70 (A B D E C F), in-order 10 20 30 40 60 70 (D B E A C F) and post-order 10 30 20 70 60 40 (D E B F C A). Because this tree is a search tree, in-order comes out sorted.",
+      },
+      {
+        kind: "question",
         title: "Which walk?",
         body: "You want every folder's total size: each folder's own files plus all its subfolders. Which order must the walk visit the nodes in?",
         question: {
@@ -729,6 +742,12 @@ while stack:
         explanation: "The stack plays the role of the call stack. It never holds more than about one node per level plus their waiting siblings, so memory stays O(h).",
       },
       {
+        kind: "explain",
+        title: "DFS on any graph",
+        body: "The same seven nodes as a graph, with arrows from parent to child. Run DFS from **A** and watch the order: it goes down A, B, D before it backs up, just like the stack version. Then add an edge such as `E>C` and see how the order changes, with every node still visited once.",
+        widget: { type: "viz-lab", props: { sim: "dfs", input: "A>B, A>C, B>D, B>E, C>F, C>G\nA@50/10, B@28/45, C@72/45, D@15/85, E@40/85, F@60/85, G@85/85" } },
+      },
+      {
         kind: "question",
         title: "Why push the right child first?",
         body: "In the stack version, why is `node.right` pushed before `node.left`?",
@@ -941,6 +960,12 @@ while queue:
         explanation: "Reading `len(queue)` at the start of a round splits the stream of nodes into levels. The view from the right is the last node of each level.",
       },
       {
+        kind: "explain",
+        title: "BFS with distances",
+        body: "Here is the trace's tree as a graph. Run BFS from **1** and watch the queue and the distance under each node: the distance is the node's depth. Start from another node and see that BFS on a graph doesn't care which node was the root.",
+        widget: { type: "viz-lab", props: { sim: "bfs", input: "1-2, 1-3, 2-4, 2-5, 3-6, 6-7\n1@50/10, 2@28/40, 3@72/40, 4@15/72, 5@40/72, 6@85/70, 7@72/94" } },
+      },
+      {
         kind: "question",
         title: "The nearest leaf",
         body: "You want the depth of the **shallowest** leaf in a huge tree whose left side is a million levels deep and whose right child is a leaf. Which search is better, and why?",
@@ -981,6 +1006,29 @@ while queue:
           hint: "What has to happen to every other item in a list when the first one is removed?",
         },
         explanation: "Removing a list's first item shifts all the others left: O(n) each time, O(n²) over a whole BFS. A deque removes from either end in **O(1)**.",
+      },
+      {
+        kind: "question",
+        title: "One row per pass",
+        body: "Fill in the blanks so each pass of the `while` loop takes exactly one row off the queue.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `while queue:
+    row = []
+    for _ in range(___):
+        node = queue.___()
+        row.append(node.val)
+        if node.left:
+            queue.append(node.left)
+        if node.right:
+            queue.append(node.right)
+    out.append(row)`,
+          answers: [["len(queue)"], ["popleft"]],
+          options: ["len(queue)", "len(row)", "len(out)", "popleft", "pop", "append"],
+          hint: "When a pass starts, the queue holds exactly one full row. Take nodes from the front.",
+        },
+        explanation: "`len(queue)` is read once, when the pass starts, so the children added during the pass wait for the next one. `popleft` takes from the front: a queue, first in first out.",
       },
       {
         kind: "code",

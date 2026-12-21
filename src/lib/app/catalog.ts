@@ -3,6 +3,8 @@ import { PROJECTS } from "@/content";
 import { FOUNDATIONS } from "@/content/foundations";
 import { visibleParts } from "@/learn/types";
 import { languageOf, type Difficulty, type LanguageId } from "@/engine/types";
+import { categoryTitle } from "@/lib/viz/categories";
+import { simsByCategory } from "@/lib/viz/registry";
 
 /**
  * The course catalog the phone app (Expo, branch feat/native-app) draws its lesson lists from: every track, module and
@@ -48,11 +50,27 @@ export interface CatalogTrack {
   modules: CatalogModule[];
 }
 
+/** One Visual Lab simulator. Opens in the web view at /embed + path. */
+export interface CatalogSim {
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  categoryTitle: string;
+  kind: "structure" | "algorithm";
+  path: string;
+}
+
 export interface Catalog {
   version: string;
   generatedAt: string;
   tracks: CatalogTrack[];
   playground: { path: string };
+  /**
+   * The Visual Lab (added after the first app builds, so optional: older apps ignore it). `path` is the hub
+   * (/embed/visualize lists and searches every sim); `sims` are in hub order, grouped by category.
+   */
+  visualLab?: { path: string; sims: CatalogSim[] };
 }
 
 function foundationsTrack(): CatalogTrack {
@@ -107,9 +125,17 @@ export function catalogLessonIds(catalog: Catalog): string[] {
   return catalog.tracks.flatMap((t) => t.modules.flatMap((m) => m.lessons.map((l) => l.id)));
 }
 
+function visualLab(): NonNullable<Catalog["visualLab"]> {
+  const sims = simsByCategory().flatMap((c) =>
+    c.sims.map((s) => ({ slug: s.slug, title: s.title, summary: s.summary, category: s.category, categoryTitle: categoryTitle(s.category), kind: s.kind, path: `/visualize/${s.slug}` })),
+  );
+  return { path: "/visualize", sims };
+}
+
 /** `generatedAt` is passed in so the content part stays a pure function of the content (the version is its hash). */
 export function buildCatalog(generatedAt: string): Catalog {
   const tracks = [foundationsTrack(), ...courseTracks()];
-  const version = createHash("sha256").update(JSON.stringify(tracks)).digest("hex").slice(0, 16);
-  return { version, generatedAt, tracks, playground: { path: "/playground" } };
+  const lab = visualLab();
+  const version = createHash("sha256").update(JSON.stringify({ tracks, lab })).digest("hex").slice(0, 16);
+  return { version, generatedAt, tracks, playground: { path: "/playground" }, visualLab: lab };
 }

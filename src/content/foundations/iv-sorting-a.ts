@@ -65,6 +65,12 @@ people.sort(key=lambda p: (-p.score, p.name))  # score high to low, then name A 
         explanation: "After sorting, the answer is **1** (8 and 9, and also 21 and 22). Only neighbours are compared: n − 1 checks after an n log n sort.",
       },
       {
+        kind: "explain",
+        title: "Watch the prices sort",
+        body: "The trace sorted the prices in one jump. Here is one way a sort gets there: insertion sort slides each price left into place. Step through it, then load the nearly-sorted or reversed preset and compare how much sliding each one needs.",
+        widget: { type: "viz-lab", props: { sim: "insertion-sort", input: "21, 8, 30, 3, 15, 9, 22" } },
+      },
+      {
         kind: "question",
         title: "Why neighbours are enough",
         body: "In a sorted list, why can the closest pair never be two items that are *not* next to each other?",
@@ -253,6 +259,12 @@ def merge_sort(xs):
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer the three picks.", hint: "Only the two front items can be the next smallest; take the smaller one." },
         explanation: "Each step compares only the two fronts and takes the smaller, so a merge of n items is **O(n)**. When one side runs out, the rest of the other side is copied as it is.",
+      },
+      {
+        kind: "explain",
+        title: "The whole sort",
+        body: "Here are the same six values, before the halves are sorted. Step through the full merge sort: the splits go down to single items, and every merge on the way back up is the two-front comparison you just did. Count the levels, then try 8 or 16 values.",
+        widget: { type: "viz-lab", props: { sim: "merge-sort", input: "2, 5, 8, 1, 6, 9" } },
       },
       {
         kind: "question",
@@ -455,6 +467,19 @@ assert _r == 17997000, f"a reversed list of 6,000 has 17997000 inversions, got {
       },
       {
         kind: "question",
+        title: "Select in the lab",
+        body: "The lab holds the trace's list. Pick a k, run **Select**, and watch each partition throw one side away. Then answer two practice questions about which side quickselect keeps.",
+        widget: { type: "viz-lab", props: { sim: "quickselect", input: "7, 2, 9, 4, 3, 8, 5", practice: ["next-side", "after-first"] } },
+        question: {
+          type: "widget",
+          goal: { practiceCorrect: 2 },
+          prompt: "Answer two practice questions correctly.",
+          hint: "After a partition the pivot sits at its sorted index. If k is smaller, only the left side can hold the answer; if bigger, only the right.",
+        },
+        explanation: "One partition fixes the pivot's final place, so comparing that place with k tells you which side the answer is on. Quickselect keeps that side only, which is why it does about n + n/2 + n/4 + … ≈ 2n work on average instead of sorting everything.",
+      },
+      {
+        kind: "question",
         title: "Which side next?",
         body: "After that partition the list is `[2, 4, 3, 5, 9, 8, 7]` with the pivot at index 3. You want the **2nd largest** value. What does quickselect do next?",
         question: {
@@ -494,6 +519,27 @@ assert _r == 17997000, f"a reversed list of 6,000 has 17997000 inversions, got {
         body: "If each partition keeps half of what is left, quickselect on 1,000 items looks at about 1,000 + 500 + 250 + … items in total. Find that total, roughly.",
         question: { type: "number", answer: 2000, tolerance: 10, hint: "1 + 1/2 + 1/4 + … adds up to 2.", unit: "looks" },
         explanation: "The halves add up to almost **2,000**: twice n. That is why the average is O(n), even though one partition alone is already O(n).",
+      },
+      {
+        kind: "question",
+        title: "Keep one side",
+        body: "`k` is the index the answer would have in sorted order (0 for the smallest), and `partition` returns where the pivot landed. Fill in how quickselect narrows the range.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `lo, hi = 0, len(a) - 1
+while True:
+    p = partition(a, lo, hi)
+    if p == k:
+        return a[p]
+    if p < k:
+        lo = ___
+    else:
+        hi = ___`,
+          answers: [["p + 1"], ["p - 1"]],
+          hint: "The pivot is already in its final place, so it is never part of the next range. Which side can still hold index k?",
+        },
+        explanation: "If the pivot landed left of k, the answer is in `p + 1 .. hi`; if right of k, in `lo .. p - 1`. The pivot itself is settled, so both new ranges leave it out, and the other side is never looked at again.",
       },
       {
         kind: "code",
@@ -659,6 +705,12 @@ for v in range(101):
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "The counter's index is the value itself." },
         explanation: "One pass counts, one pass over the k counters writes. Empty counters, like `count[2]`, cost a step but write nothing.",
+      },
+      {
+        kind: "explain",
+        title: "Counts, starts, places",
+        body: "The lab holds the same seven values. Run the sort and watch all three phases: the counts you just filled, the counts turned into **starting positions**, and each value dropped at its start. Try the preset with gaps in the keys: empty counters still cost a slot each.",
+        widget: { type: "viz-lab", props: { sim: "counting-sort", input: "3, 1, 4, 1, 0, 3, 3" } },
       },
       {
         kind: "explain",

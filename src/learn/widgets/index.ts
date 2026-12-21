@@ -30,6 +30,7 @@ import { SEMI_WIDGETS } from "./semi";
 import { CHIP_WIDGETS } from "./chip";
 import { EXPLAIN_WIDGETS } from "./explain";
 import { IV_WIDGETS } from "./iv";
+import { VIZ_WIDGETS } from "./viz";
 
 /** Every widget a concept lesson can use, keyed by WidgetSpec.type. One registry per module. */
 export const WIDGETS: WidgetRegistry = {
@@ -64,6 +65,7 @@ export const WIDGETS: WidgetRegistry = {
   ...CHIP_WIDGETS,
   ...EXPLAIN_WIDGETS,
   ...IV_WIDGETS,
+  ...VIZ_WIDGETS,
 };
 
 export function getWidget(type: string): WidgetDef | undefined {

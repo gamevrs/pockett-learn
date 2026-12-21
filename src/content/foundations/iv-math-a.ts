@@ -119,6 +119,14 @@ export const mathLessonsA: ConceptLesson[] = [
       },
       {
         kind: "question",
+        title: "The recursive version",
+        body: "The same idea written recursively: 3¹³ = (3⁶)² × 3. Run **Fast power** with x = 3 and e = 13 and count the calls, then try e = 16 and e = 15.",
+        widget: { type: "viz-lab", props: { sim: "recursion-tree", allow: ["power"] } },
+        question: { type: "widget", goal: { ran: "power" }, prompt: "Run Fast power at least once and step through the calls.", hint: "Each call halves e and does one or two multiplications on the way back." },
+        explanation: "Each call halves the exponent, so 13 → 6 → 3 → 1 → 0 is five calls: about log₂ e, just like the loop's one pass per binary digit. e = 16 takes six calls and e = 15 only five: the count follows the number of binary digits, not the size of e.",
+      },
+      {
+        kind: "question",
         title: "A million",
         body: "Square-and-multiply makes one pass per binary digit of the exponent. How many passes does the loop make for **e = 1,000,000**?",
         question: { type: "number", answer: 20, unit: "passes", hint: "Find the power of two just above a million: 2¹⁰ is about a thousand, so 2²⁰ is about a million." },
@@ -153,6 +161,25 @@ export const mathLessonsA: ConceptLesson[] = [
           hint: "Reverse each one and compare the result with 2,147,483,647.",
         },
         explanation: "1,000,000,009 reversed is 9,000,000,001: far past the limit. In Python the number just grows; in Java a careful solution checks `rev > (MAX - digit) / 10` before every `rev * 10 + digit` step.",
+      },
+      {
+        kind: "question",
+        title: "Square and multiply",
+        body: "Fill in the blanks of the fast power loop, which computes `b ** e`.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `result = 1
+while e > 0:
+    if e % 2 == 1:
+        result = result * b
+    b = ___
+    e = ___
+return result`,
+          answers: [["b * b", "b ** 2"], ["e // 2", "e >> 1"]],
+          hint: "Each pass moves on to the next binary digit of e, and b becomes the power that digit stands for.",
+        },
+        explanation: "Squaring `b` turns b, b², b⁴ … into the power for the next bit, and `e // 2` drops the bit just used. The loop runs once per binary digit of e: O(log e).",
       },
       {
         kind: "code",
@@ -288,6 +315,12 @@ assert _r == _want, f"power_mod(7, 10**18, 1_000_000_007) should be {_want}, got
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "Look at the rightmost 1 in the row: x - 1 borrows from it." },
         explanation: "This is **Kernighan's trick**: each pass removes exactly one 1 bit, so the loop runs once per set bit, not once per bit position.",
+      },
+      {
+        kind: "explain",
+        title: "Bits in the lab",
+        body: "The lab holds **44** as 8 bits. Try **Lowest bit** (`S & -S`) and **Count bits**, then set, clear and toggle single bits and watch the number change. The notes show the mask behind each operation.",
+        widget: { type: "viz-lab", props: { sim: "bitmask", input: "44" } },
       },
       {
         kind: "question",
@@ -429,6 +462,12 @@ def gcd(a, b):
         explanation: "The sieve does about n · log log n work in total, nearly linear, versus about n · √n for testing every number by trial division. It stops at √n because every crossed-out number up to n has a factor no bigger than √n.",
       },
       {
+        kind: "explain",
+        title: "A bigger sieve",
+        body: "The lab runs the same sieve up to 20. Turn off **Start at p²** and count how many extra crossings that costs. Then raise n to 100 or 150 and notice the outer loop still stops at the last prime below √n.",
+        widget: { type: "viz-lab", props: { sim: "sieve", input: "20" } },
+      },
+      {
         kind: "question",
         title: "Euclid by hand",
         body: "Find gcd(84, 36).",
@@ -454,6 +493,23 @@ def gcd(a, b):
           hint: "If a number ≤ n splits as a · b with both factors above √n, how big is a · b?",
         },
         explanation: "If c = a · b with both a and b above √n, then c > n. So every composite up to n has a factor of at most √n and was crossed out by the time p passes √n.",
+      },
+      {
+        kind: "question",
+        title: "Euclid in two lines",
+        body: "Fill in the blanks of Euclid's algorithm.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `def gcd(a, b):
+    while b:
+        a, b = ___, ___
+    return a`,
+          answers: [["b"], ["a % b"]],
+          options: ["b", "a", "a % b", "b % a", "a - b", "a // b"],
+          hint: "gcd(a, b) equals gcd(b, a % b), and the loop stops when the second number is 0.",
+        },
+        explanation: "Each pass replaces `(a, b)` with `(b, a % b)`, which has the same gcd and a smaller second number. When b reaches 0, `a` is the answer, because gcd(a, 0) = a.",
       },
       {
         kind: "code",
@@ -624,6 +680,12 @@ def all_together(periods):
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer both picks.", hint: "Each square is the one above it plus the one to its left." },
         explanation: "Adding the two neighbours is Pascal's rule. A grid of r rows and c columns has C(r + c − 2, r − 1) paths: you choose which of the r + c − 2 moves go down.",
+      },
+      {
+        kind: "explain",
+        title: "The same sum, as recursion",
+        body: "Each square in the grid is the one above plus the one to the left. Choose-k numbers follow the same rule: C(n, k) = C(n - 1, k - 1) + C(n - 1, k). Run **C(n, k)** in the lab and watch the dashed calls repeat, then turn the memo on: its table is the grid you just filled, turned on its side.",
+        widget: { type: "viz-lab", props: { sim: "recursion-tree", allow: ["binomial"] } },
       },
       {
         kind: "question",
@@ -810,6 +872,19 @@ def cross(a, b, c):
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer the pick.", hint: "Picture walking along the fence in order: at which corner do you swing the other way?" },
         explanation: "A polygon is convex exactly when every cross product along it has the same sign. Convex-hull algorithms (Graham scan, monotone chain) are built on this one test.",
+      },
+      {
+        kind: "question",
+        title: "Test the fence",
+        body: "The lab holds the fence with every coordinate times 10. Run **Convex?** and watch the cross product's sign at each corner. Then try the area, or move D so the fence has no dent.",
+        widget: { type: "viz-lab", props: { sim: "polygon", input: "10 10, 70 10, 80 50, 40 30, 10 60" } },
+        question: {
+          type: "widget",
+          goal: { ran: "convex" },
+          prompt: "Run Convex? and step through the corners.",
+          hint: "A convex shape turns the same way at every corner, so every cross product has the same sign.",
+        },
+        explanation: "Every corner turns left except D, which turns right: one sign flip means a dent, so the fence isn't convex. Moving D outside the line from C to E would make every turn a left turn.",
       },
       {
         kind: "question",

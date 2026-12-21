@@ -58,6 +58,7 @@ export const ICONS = {
   brain: { ios: 'brain', android: 'psychology' },
   layers: { ios: 'square.stack.3d.up', android: 'layers' },
   bolt: { ios: 'bolt', android: 'bolt' },
+  chartLine: { ios: 'chart.line.uptrend.xyaxis', android: 'show_chart' },
   update: { ios: 'arrow.down.app', android: 'system_update' },
 } as const satisfies Record<string, { ios: SFSymbol; android: AndroidSymbol }>;
 

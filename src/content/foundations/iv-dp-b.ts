@@ -75,6 +75,14 @@ full = (1 << n) - 1    # every item
       },
       {
         kind: "question",
+        title: "Clear it yourself",
+        body: "The lab holds **44** (`00101100`). Use **Lowest bit** to find the lowest 1 bit, then **Clear bit** to turn it off. Do it twice, just like the first two passes of the trace.",
+        widget: { type: "viz-lab", props: { sim: "bitmask", input: "44", allow: ["lowbit", "clear", "check", "popcount"] } },
+        question: { type: "widget", goal: { ran: "clear", stateEquals: 32 }, prompt: "Clear the two lowest 1 bits of 44.", hint: "`S & -S` isolates the lowest 1 bit: 4 for 44, so clear bit 2 first." },
+        explanation: "44 & -44 is 4, so bit 2 goes first and S becomes 40. Then 40 & -40 is 8, bit 3, leaving 32. `mask & (mask - 1)` does each of those steps in one go.",
+      },
+      {
+        kind: "question",
         title: "Is item i in?",
         body: "Which expression is 1 when item `i` is in `mask` and 0 when it is not?",
         question: {

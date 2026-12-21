@@ -274,6 +274,12 @@ i = bisect.bisect_right(prefix, x)               # 0 with prob 1/10, 1 with 3/10
         explanation: "The randomness is inside the algorithm, so every input, sorted or not, gets the same O(n log n) **expected** time. A run of bad pivots is still possible but astronomically unlikely for large n. That's a Las Vegas algorithm.",
       },
       {
+        kind: "explain",
+        title: "A sorted list, two ways",
+        body: "The lab holds a sorted list, the worst case for a fixed last-item pivot. Run quicksort and count the comparisons. Then turn on **random pivot** and try a few seeds: the count drops, and no single input can force the slow case every time.",
+        widget: { type: "viz-lab", props: { sim: "quick-sort", input: "4, 11, 19, 26, 33, 42, 50" } },
+      },
+      {
         kind: "code",
         title: "A fair shuffle",
         body: "A music app shuffles playlists. Write `shuffle(items)` that shuffles the list **in place** with Fisher–Yates using `random.randint`, and returns nothing. Don't call `random.shuffle` or `random.sample`. The checks shuffle thousands of times and count how often each ordering appears.",

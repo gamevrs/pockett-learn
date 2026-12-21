@@ -517,3 +517,86 @@
 .prose-lesson tbody tr:last-child td {
   border-bottom: 0;
 }
+
+/* ───────────── Visual Lab / iv-trace bars ─────────────
+   One bar of an array drawn as heights (FrameView BarsView). data-state is a colour role (ROLES in
+   src/learn/widgets/iv/model.ts), a pick mark, "done" or "plain". Theme tokens only, so both themes read. */
+.viz-bar {
+  background: color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.viz-bar[data-state="done"] {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.viz-bar[data-state="compare"] {
+  background: var(--brand-soft);
+  box-shadow: inset 0 0 0 2px var(--brand);
+}
+.viz-bar[data-state="swap"] {
+  background: var(--primary);
+  box-shadow: inset 0 0 0 1px var(--brand);
+}
+.viz-bar[data-state="sorted"] {
+  background: color-mix(in srgb, var(--good) 38%, transparent);
+}
+.viz-bar[data-state="pivot"] {
+  background: var(--ink);
+}
+.viz-bar[data-state="found"],
+.viz-bar[data-state="mark-right"] {
+  background: var(--good);
+}
+.viz-bar[data-state="removed"],
+.viz-bar[data-state="mark-wrong"] {
+  background: color-mix(in srgb, var(--bad) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--bad);
+}
+
+/* The Visual Lab scrubber: a thin track filled up to --pct, a 22px thumb in a 40px-tall hit area. */
+.viz-scrub {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+.viz-scrub::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--brand) var(--pct, 0%), var(--surface-2) var(--pct, 0%));
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.viz-scrub::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border-radius: 999px;
+  background: var(--brand);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.viz-scrub::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--line);
+}
+.viz-scrub::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--brand);
+}
+.viz-scrub::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: var(--brand);
+  border: 3px solid var(--surface);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.viz-scrub:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.viz-scrub:disabled {
+  opacity: 0.45;
+}

@@ -35,6 +35,7 @@ export function Footer() {
           <ul className="text-sm text-ink-2 sm:space-y-2">
             <li><Link className={LINK} prefetch={false} href="/learn">Foundations</Link></li>
             <li><Link className={LINK} prefetch={false} href="/projects">All projects</Link></li>
+            <li><Link className={LINK} prefetch={false} href="/visualize">Visual Lab</Link></li>
             <li><Link className={LINK} prefetch={false} href="/dashboard">Your progress</Link></li>
             <li><Link className={LINK} prefetch={false} href="/playground">Code sandbox</Link></li>
           </ul>

@@ -27,6 +27,10 @@ export interface WidgetSpec {
  * is never the whole message. Point at the idea or the first move, never at the answer itself. Without
  * one the player falls back to something generic (see wrongAnswerHelp in QuestionInput.tsx).
  */
+/** How a blanks question highlights its code; "text" is plain. */
+export type BlanksLanguage = "python" | "javascript" | "sql" | "shell" | "cpp" | "go" | "rust" | "csharp" | "text";
+export const BLANKS_LANGUAGES: readonly BlanksLanguage[] = ["python", "javascript", "sql", "shell", "cpp", "go", "rust", "csharp", "text"];
+
 interface QuestionBase {
   hint?: string;
 }
@@ -46,6 +50,13 @@ export type Question = QuestionBase &
     | { type: "order"; items: string[] }
     /** Get the step's widget into a target state; the widget's `check(state, goal)` decides. */
     | { type: "widget"; goal: Record<string, unknown>; prompt?: string }
+    /**
+     * Fill in the blanks of a code snippet (src/learn/blanks.ts). `code` marks blanks with `___` (numbered left to right)
+     * or `{{0}}`, `{{1}}`…; `answers[i]` lists the accepted text for blank i (compared exactly after trimming: case
+     * matters in code). With `options` (a word bank, distractors welcome) the learner taps chips instead of typing.
+     * A `hint` is required.
+     */
+    | { type: "blanks"; code: string; language?: BlanksLanguage; answers: string[][]; options?: string[] }
   );
 
 export type Step =

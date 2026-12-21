@@ -35,6 +35,10 @@ register(new URL("./ts-alias-hooks.mjs", import.meta.url).href);
 const { traceProblems } = await import("../src/learn/widgets/iv/model.ts");
 const { checkTerminal, TERMINAL_GOAL_KEYS } = await import("../src/learn/widgets/unix/goals.ts");
 const { createShell, run: runShell, shellState, BASE_TIME } = await import("../src/learn/widgets/unix/shell.ts");
+const { vizLabProblems } = await import("../src/learn/widgets/viz/model.ts");
+const { SIMS } = await import("../src/lib/viz/sims/index.gen.ts");
+const { RELATED_LESSONS } = await import("../src/lib/viz/related.ts");
+const { blanksProblems } = await import("../src/learn/blanks.ts");
 
 const here = fileURLToPath(new URL(".", import.meta.url));
 const only = process.argv[2];
@@ -125,6 +129,7 @@ const QUESTION_KEYS = {
   text: ["answer", "placeholder"],
   order: ["items"],
   widget: ["goal", "prompt"],
+  blanks: ["code", "language", "answers", "options"],
 };
 const WIDGET_SPEC_KEYS = ["type", "props", "live", "after"];
 const ANSWER_VERB = new RegExp(String.raw`(?:^|[.!?:;,][*_\x60)"']*\s+|\n)\s*[*_\x60(~"'\[]*(?:find|type|enter|write|count|work out|calculate|predict|estimate|say|name|give|tell|read|add up|multiply|divide|convert|translate|compute|figure out|decide|guess)\b`, "i");
@@ -233,6 +238,11 @@ if (!only || only === "foundations") {
           if (goal?.picked && !(widget.props?.frames ?? []).some((f) => f.pick)) problems.push(`${stag}: goal { picked: true } but no frame has a pick`);
           if (goal && !["seenAll", "picked", "frame"].some((k) => k in goal)) problems.push(`${stag}: iv-trace goals are { seenAll: true }, { picked: true } or { frame: N }`);
         }
+        // viz-lab: the simulator exists, the input parses, pre-run ops and params are valid, goals are known
+        if (widget && widget.type === "viz-lab") {
+          const goal = st.kind === "question" && st.question.type === "widget" ? st.question.goal : null;
+          for (const p of vizLabProblems(widget.props, goal, SIMS)) problems.push(`${stag}: ${p}`);
+        }
         // unix-terminal: goal keys must exist, and the step's `solution` commands must reach the goal
         if (widget && widget.type === "unix-terminal" && st.kind === "question" && st.question.type === "widget") {
           const goal = st.question.goal ?? {};
@@ -261,6 +271,8 @@ if (!only || only === "foundations") {
           if (q.type === "widget" && !widget) problems.push(`${stag}: widget question without a widget`);
           if (q.type === "order" && q.items.length < 3) warn.push(`${stag}: order question with fewer than 3 items`);
           if (q.type === "text" && q.answer.length === 0) problems.push(`${stag}: text question without accepted answers`);
+          // blanks: the code's slots match `answers`, a word bank holds every answer, and a hint is required
+          if (q.type === "blanks") for (const p of blanksProblems(q)) problems.push(`${stag}: ${p}`);
           // Wrong-answer help (optional): a hint, and per-option feedback for choices.
           if (q.hint !== undefined && (typeof q.hint !== "string" || q.hint.trim().length < 8)) problems.push(`${stag}: hint must be a sentence, not empty`);
           if (q.feedback !== undefined) {
@@ -298,6 +310,15 @@ if (!only || only === "foundations") {
         }
       });
     }
+  }
+}
+
+// ── Visual Lab: related lessons point at real sims and lessons ──
+if (!only || only === "foundations") {
+  const lessonIds = new Set(FOUNDATIONS.modules.flatMap((m) => m.lessons.map((l) => l.id)));
+  for (const [slug, ids] of Object.entries(RELATED_LESSONS)) {
+    if (!SIMS.some((s) => s.slug === slug)) problems.push(`viz related lessons: no simulator "${slug}" (src/lib/viz/related.ts)`);
+    for (const id of ids) if (!lessonIds.has(id)) problems.push(`viz related lessons: ${slug} lists unknown lesson "${id}"`);
   }
 }
 

@@ -90,6 +90,12 @@ minutes in a day     1,440                       always
         explanation: "2²⁰ is about a million, which is quick. Every extra item doubles the count, so at n = 40 you face 10¹². Constraints like n ≤ 20 are a deliberate signal that exponential enumeration (or a bitmask) is intended.",
       },
       {
+        kind: "explain",
+        title: "Every subset as a number",
+        body: "When you do try every subset, a bitmask lists them without recursion: bit `i` says whether item `i` is in. The lab holds **11** (`1011`), a set of 3 items. List its subsets and count them: 3 items give 2³ = 8. Change S to see how the count doubles with every extra bit.",
+        widget: { type: "viz-lab", props: { sim: "bitmask", input: "11", allow: ["subsets", "popcount", "set", "clear"] } },
+      },
+      {
         kind: "code",
         title: "Sums of two squares",
         body: "Write `two_squares(n)`: every pair `(a, b)` of whole numbers with `0 ≤ a ≤ b` and `a*a + b*b == n`, as a list of tuples in increasing `a`. n can be as big as 10¹⁰, so loop over `a` only, and get `b` with `math.isqrt` (exact for big integers, unlike `math.sqrt`, which rounds through a float).",
@@ -530,6 +536,25 @@ sum(nums[l..r]) = p[r + 1] - p[l]      e.g. nums[1..4] = p[5] - p[1] = 6 - 3 = 3
           hint: "A slice from index 0 to r has sum p[r + 1] − p[0]. Which prefix is p[0]?",
         },
         explanation: "A slice that starts at index 0 subtracts p[0] = 0, the empty prefix. Seeding `{0: 1}` puts that prefix in the table; without it, `[1, 2]` in the trace would be missed.",
+      },
+      {
+        kind: "question",
+        title: "Slices that end here",
+        body: "Fill in the key of the lookup that counts the slices ending at the current item.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `count = {0: 1}
+p = total = 0
+for x in nums:
+    p += x
+    total += count.get(___, 0)
+    count[p] = count.get(p, 0) + 1`,
+          answers: [["p - k"]],
+          options: ["p - k", "k - p", "p + k", "p", "k"],
+          hint: "A slice that ends here sums to k when the prefix before it is the current prefix minus k.",
+        },
+        explanation: "A slice from just after an earlier prefix q up to here sums to `p - q`. That equals k exactly when `q == p - k`, so `count[p - k]` is how many slices end here with sum k.",
       },
       {
         kind: "code",

@@ -97,6 +97,19 @@ def ways(n):
       },
       {
         kind: "question",
+        title: "Memo on, memo off",
+        body: "`ways(n)` has the same call tree as Fibonacci. Run **Fibonacci** in the lab with n = 6 and the memo off: the dashed calls repeat work. Then turn the memo on and run it again.",
+        widget: { type: "viz-lab", props: { sim: "recursion-tree", allow: ["fib"] } },
+        question: {
+          type: "widget",
+          goal: { ran: "fib" },
+          prompt: "Run Fibonacci at least once and step through the calls.",
+          hint: "Compare how many calls each run makes. With the memo, each n is worked out once and then read back.",
+        },
+        explanation: "Without the memo the tree doubles at every level: 25 calls for n = 6. With it, each value from 0 to n is computed once and every repeat is a lookup, so the calls grow in a straight line with n.",
+      },
+      {
+        kind: "question",
         title: "Cost with a memo",
         body: "With the memo in place, how does the total work of `ways(n)` grow?",
         question: {
@@ -148,6 +161,26 @@ def solve(n, prices):          # prices is a dict, so not hashable
           hint: "A memo returns the stored answer for the same arguments. Which function is supposed to return something different each time it is called with the same arguments?",
         },
         explanation: "`next_ticket()` has no arguments and must return a **new** number on every call; a memo would hand back the first ticket forever. Memoize only pure functions.",
+      },
+      {
+        kind: "question",
+        title: "Check the memo first",
+        body: "Fill in the blanks of a hand-written memo for `ways(n)`.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `memo = {}
+def ways(n):
+    if n <= 1:
+        return 1
+    if n ___ memo:
+        return memo[n]
+    memo[n] = ways(n - 1) + ways(n - 2)
+    return ___`,
+          answers: [["in"], ["memo[n]"]],
+          hint: "Look the answer up before doing any work, and return what you just stored.",
+        },
+        explanation: "`if n in memo` returns a stored answer straight away, so each n is worked out once. Storing in `memo[n]` before returning it is what makes the next call with the same n free.",
       },
       {
         kind: "code",
@@ -301,6 +334,29 @@ def best_tips(tips):
         explanation: "`dp[i] = fee[i] + min(dp[i - 1], dp[i - 2])`, with `dp[0] = fee[0]` and `dp[1] = fee[0] + fee[1]` (cell 1 can only be reached from cell 0). The answer is `dp[n - 1]`.",
       },
       {
+        kind: "question",
+        title: "The recurrence",
+        body: "Fill in the blank of the busker's recurrence: `best[i]` is the most money from evenings 0 to i.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `best[0] = tips[0]
+best[1] = max(tips[0], tips[1])
+for i in range(2, len(tips)):
+    best[i] = max(best[i - 1], tips[i] + ___)`,
+          answers: [["best[i - 2]"]],
+          options: ["best[i - 2]", "best[i - 1]", "tips[i - 1]", "tips[i - 2]", "best[i]"],
+          hint: "Playing evening i means skipping evening i - 1. What is the best you could have earned before that?",
+        },
+        explanation: "Either skip evening i and keep `best[i - 1]`, or play it: take `tips[i]` plus the best up to two evenings back, `best[i - 2]`, because the evening just before is off limits.",
+      },
+      {
+        kind: "explain",
+        title: "A table for change",
+        body: "Fewest stamps (the second exercise below) is a 1-D table too: `dp[x]` is the fewest coins that make x, read from `dp[x - c]` for each coin c. The lab fills it for coins 1, 3, 4 and amount 6. Set **Count** to *Number of ways* instead, and try the preset where the amount can't be made.",
+        widget: { type: "viz-lab", props: { sim: "coin-change", input: "1, 3, 4 | 6" } },
+      },
+      {
         kind: "code",
         title: "The busker's best",
         body: "Write `best_tips(tips)`: the most money from a list of evening tips if the busker never plays two evenings in a row. An empty list earns 0. Aim for one pass and O(1) extra space.",
@@ -399,6 +455,12 @@ def best_tips(tips):
         explanation: "Match: `dp[i][j] = dp[i-1][j-1] + 1`. No match: drop a letter from one word, `max(dp[i-1][j], dp[i][j-1])`. The answer sits in the bottom-right cell.",
       },
       {
+        kind: "explain",
+        title: "Fill the whole table",
+        body: "The lab fills the full LCS table for **CAKE** and **ACRE**. Step through it and watch each cell read either the diagonal (a match) or the better of above and left. Then try two words of your own, or the preset with repeated letters.",
+        widget: { type: "viz-lab", props: { sim: "lcs", input: "CAKE, ACRE" } },
+      },
+      {
         kind: "question",
         title: "Paths across a grid",
         body: "A courier crosses a grid of 3 rows and 4 columns from the top-left corner to the bottom-right, moving only right or down. With `dp[r][c] = dp[r-1][c] + dp[r][c-1]` (and 1 along the top row and left column), how many different routes are there?",
@@ -432,6 +494,24 @@ def pack(items, capacity):
           hint: "Going up, `dp[c - weight]` may already include the current item. What does adding the item again mean?",
         },
         explanation: "Upwards, `dp[c - weight]` was updated earlier in the same pass, so it may already contain this item, and adding it again packs it twice. That is exactly the **unbounded** knapsack (unlimited copies), which is right for stamps or ribbon but wrong here.",
+      },
+      {
+        kind: "question",
+        title: "When the letters match",
+        body: "Fill in the LCS cell for a match. `dp[i][j]` is the LCS length of the first i letters of `a` and the first j of `b`.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `for i in range(1, len(a) + 1):
+    for j in range(1, len(b) + 1):
+        if a[i - 1] == b[j - 1]:
+            dp[i][j] = ___
+        else:
+            dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])`,
+          answers: [["dp[i - 1][j - 1] + 1", "1 + dp[i - 1][j - 1]"]],
+          hint: "A matching letter extends the best answer for both words without that letter: the diagonal cell.",
+        },
+        explanation: "When the last letters match, they can both be used: one more than the LCS of the two shorter prefixes, `dp[i - 1][j - 1] + 1`. Otherwise one of the two letters must be dropped, so take the better of above and left.",
       },
       {
         kind: "code",
@@ -563,6 +643,29 @@ def pack(items, capacity):
         body: "Stamps come in 1, 3 and 4 cents. Biggest-that-fits-first makes 6 cents. How many stamps does it use?",
         question: { type: "number", answer: 3, unit: "stamps", hint: "Take a 4, then see what is left and take the biggest stamp that fits again." },
         explanation: "4, then 1, then 1: **3 stamps**, while 3 + 3 needs only 2. When a greedy rule fails on a small case, the problem wants DP (the *Fewest stamps* code step in the 1-D DP lesson).",
+      },
+      {
+        kind: "explain",
+        title: "When greedy loses",
+        body: "Same stamps, solved with a DP table instead. The lab finds the fewest for 6 cents from 1, 3 and 4. Compare its answer with your greedy count, then try the shop coins preset (1, 2, 5, 10), where biggest-first happens to be right.",
+        widget: { type: "viz-lab", props: { sim: "coin-change", input: "1, 3, 4 | 6" } },
+      },
+      {
+        kind: "question",
+        title: "Keep it or skip it",
+        body: "The bookings are sorted by end time. Fill in the test that keeps a booking.",
+        question: {
+          type: "blanks",
+          language: "python",
+          code: `count, last_end = 0, float("-inf")
+for start, end in sorted(slots, key=lambda s: s[1]):
+    if ___:
+        count += 1
+        last_end = end`,
+          answers: [["start >= last_end", "last_end <= start"]],
+          hint: "A booking fits if it starts no earlier than the last kept booking ends. Starting exactly at that time is fine.",
+        },
+        explanation: "`start >= last_end` keeps a booking only if it doesn't overlap the last one kept; `>=` lets a booking start the moment the previous one ends. Sorting by end time is what makes this greedy pick safe.",
       },
       {
         kind: "code",

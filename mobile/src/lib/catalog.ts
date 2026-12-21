@@ -45,11 +45,24 @@ export interface CatalogTrack {
   modules: CatalogModule[];
 }
 
+/** One Visual Lab simulator. `path` is /visualize/<slug>; the web view hosts it at /embed + path. */
+export interface CatalogSim {
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  categoryTitle: string;
+  kind?: 'structure' | 'algorithm';
+  path: string;
+}
+
 export interface Catalog {
   version: string;
   generatedAt?: string;
   tracks: CatalogTrack[];
   playground?: { path: string };
+  /** Optional: catalogs from before the Visual Lab have none. Read it through `visualLabOf`. */
+  visualLab?: { path: string; sims: CatalogSim[] };
 }
 
 export interface LessonRef {
@@ -82,6 +95,39 @@ export function isCatalog(raw: unknown): raw is Catalog {
       Array.isArray(t.modules) &&
       t.modules.every((m) => m && typeof m.id === 'string' && Array.isArray(m.lessons) && m.lessons.every((l) => l && typeof l.id === 'string' && typeof l.path === 'string')),
   );
+}
+
+function isSim(s: unknown): s is CatalogSim {
+  if (!s || typeof s !== 'object') return false;
+  const x = s as Partial<CatalogSim>;
+  return typeof x.slug === 'string' && !!x.slug && typeof x.title === 'string' && typeof x.summary === 'string' && typeof x.category === 'string' && typeof x.categoryTitle === 'string' && typeof x.path === 'string';
+}
+
+/**
+ * The Visual Lab, or null when the catalog has none or it is malformed (a bad Visual Lab hides the row; it never
+ * rejects the lessons). Sims that are themselves malformed are dropped.
+ */
+export function visualLabOf(catalog: Catalog): { path: string; sims: CatalogSim[] } | null {
+  const lab = catalog.visualLab as unknown;
+  if (!lab || typeof lab !== 'object') return null;
+  const { path, sims } = lab as { path?: unknown; sims?: unknown };
+  if (typeof path !== 'string' || !Array.isArray(sims)) return null;
+  const good = sims.filter(isSim);
+  return good.length ? { path, sims: good } : null;
+}
+
+/** The sims grouped by category in catalog order; a query keeps those whose title, summary or category match every word. */
+export function simGroups(sims: CatalogSim[], query = ''): { id: string; title: string; sims: CatalogSim[] }[] {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  const groups = new Map<string, { id: string; title: string; sims: CatalogSim[] }>();
+  for (const sim of sims) {
+    const where = fold(`${sim.title} ${sim.summary} ${sim.categoryTitle}`);
+    if (!words.every((w) => where.includes(w))) continue;
+    const group = groups.get(sim.category) ?? { id: sim.category, title: sim.categoryTitle, sims: [] };
+    group.sims.push(sim);
+    groups.set(sim.category, group);
+  }
+  return [...groups.values()];
 }
 
 export function indexCatalog(catalog: Catalog): CatalogIndex {

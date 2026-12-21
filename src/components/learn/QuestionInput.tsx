@@ -4,6 +4,8 @@ import React from "react";
 import { ArrowDown, ArrowUp, Check } from "lucide-react";
 import type { Question } from "@/learn/types";
 import { InlineProse } from "@/components/ui/Prose";
+import { blankIsRight, parseBlanks } from "@/learn/blanks";
+import { BlanksInput } from "./BlanksInput";
 
 export type Answer = number[] | string | string[] | null;
 
@@ -26,12 +28,14 @@ export function initialAnswer(q: Question, seed: string): Answer {
   if (q.type === "order") return seededShuffle(q.items, seed);
   if (q.type === "choice") return [];
   if (q.type === "number" || q.type === "text") return "";
+  if (q.type === "blanks") return Array.from({ length: parseBlanks(q.code).slots }, () => "");
   return null;
 }
 
 export function hasAnswer(q: Question, a: Answer): boolean {
   if (q.type === "choice") return Array.isArray(a) && a.length > 0;
   if (q.type === "number" || q.type === "text") return typeof a === "string" && a.trim() !== "";
+  if (q.type === "blanks") return Array.isArray(a) && a.length === parseBlanks(q.code).slots && (a as string[]).every((v) => v.trim() !== "");
   return true;
 }
 
@@ -52,6 +56,8 @@ export function isCorrect(q: Question, a: Answer): boolean {
       return typeof a === "string" && q.answer.some((x) => norm(x) === norm(a));
     case "order":
       return Array.isArray(a) && a.every((v, i) => v === q.items[i]);
+    case "blanks":
+      return Array.isArray(a) && a.length === q.answers.length && q.answers.every((accepted, i) => blankIsRight(accepted, (a as string[])[i]));
     default:
       return false;
   }
@@ -68,6 +74,8 @@ export function answerText(q: Question): string {
       return q.answer[0];
     case "order":
       return q.items.join(" → ");
+    case "blanks":
+      return q.answers.map((a) => a[0]).join(" · ");
     default:
       return "";
   }
@@ -106,6 +114,11 @@ export function wrongAnswerHelp(q: Question, a: Answer, goalText?: string): stri
       const got = (a as string[]) ?? [];
       const right = got.filter((v, i) => v === q.items[i]).length;
       return `${right} of ${q.items.length} are in the right place. Ask which step has to come first, then move the others around it.`;
+    }
+    case "blanks": {
+      const got = Array.isArray(a) ? (a as string[]) : [];
+      const right = q.answers.filter((accepted, i) => blankIsRight(accepted, got[i])).length;
+      return `${right} of ${q.answers.length} blanks are right. Read the code around each red blank and ask what it must be for the line to work.`;
     }
     case "widget":
       return goalText ? `That isn't the goal yet. The goal: ${goalText}` : "That isn't the goal yet. Re-read the instructions above and compare what the widget shows with what is asked.";
@@ -203,6 +216,10 @@ export function QuestionInput({
         {question.type === "number" && question.unit && <span className="text-ink-2">{question.unit}</span>}
       </div>
     );
+  }
+
+  if (question.type === "blanks") {
+    return <BlanksInput question={question} answer={(answer as string[]) ?? []} onAnswer={onAnswer} locked={locked} status={status} />;
   }
 
   if (question.type === "order") {

@@ -5,7 +5,7 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { LessonRow } from '~/components/learning';
 import { GroupRow } from '~/components/rows';
 import { useRootTitle } from '~/components/TabStack';
-import { completionOf, languageName, LEVELS, moduleHasLevel, pathLessons, pathOfLesson, pathsOf, searchLessons, trackLessons, type Level } from '~/lib/catalog';
+import { completionOf, languageName, LEVELS, moduleHasLevel, pathLessons, pathOfLesson, pathsOf, searchLessons, trackLessons, visualLabOf, type Level } from '~/lib/catalog';
 import { useCatalog } from '~/state/catalog';
 import { useProgress } from '~/state/progress';
 import { space, useTheme } from '~/theme';
@@ -26,6 +26,7 @@ export default function Learn() {
   const [level, setLevel] = useState<LevelFilter>('all');
   const paths = pathsOf(index.catalog);
   const title = useRootTitle('Learn');
+  const lab = visualLabOf(index.catalog);
 
   const header = (
     <Stack.Screen
@@ -122,7 +123,8 @@ export default function Learn() {
           ))}
         </ListSection>
         <ListSection>
-          <ListRow icon="terminal" label="Playground" detail="Write and run code without a lesson" onPress={() => router.push('/playground')} last />
+          <ListRow icon="terminal" label="Playground" detail="Write and run code without a lesson" onPress={() => router.push('/playground')} last={!lab} />
+          {lab ? <ListRow icon="chartLine" label="Visual Lab" detail="Watch algorithms and data structures run, step by step" onPress={() => router.push('/visualize')} accessibilityHint="Opens the list of simulators" last /> : null}
         </ListSection>
       </Screen>
     </>
