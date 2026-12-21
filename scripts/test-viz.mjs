@@ -30,6 +30,8 @@ const { questionProblems, checkPractice, normalizeText } = await load("lib/viz/p
 const { checkVizLab, stableJson } = await load("lib/viz/goals.ts");
 const { numbersInput, graphInput, pointsInput } = await load("lib/viz/input.ts");
 const { traceProblems } = await load("learn/widgets/iv/model.ts");
+const { vizLabProblems } = await load("learn/widgets/viz/model.ts");
+const { parseBlanks, blanksProblems, blankIsRight } = await load("learn/blanks.ts");
 
 const only = process.argv.slice(2);
 const failures = [];
@@ -61,6 +63,29 @@ if (!only.length) {
   check(W, checkVizLab({ ran: ["insert"], snapshot: { b: 1, a: [2] }, practiceCorrect: 2 }, { ran: "insert", stateEquals: { a: [2], b: 1 }, practiceCorrect: 2 }), "goals: all keys hold");
   check(W, !checkVizLab({ ran: [], snapshot: null, practiceCorrect: 0 }, { ran: "insert" }), "goals: ran fails before the op ran");
   check(W, !checkVizLab({ ran: ["x"], snapshot: null, practiceCorrect: 0 }, {}), "goals: an empty goal never passes");
+
+  // the viz-lab lesson widget's validator
+  const good = { sim: "bst", input: "50, 30", ops: [{ op: "insert", params: { x: 70 } }], allow: ["insert", "find"] };
+  check(W, vizLabProblems(good, { stateEquals: [50, 30, 70] }, SIMS).length === 0, `viz-lab: a good widget passes (${vizLabProblems(good, { stateEquals: [50, 30, 70] }, SIMS)})`);
+  check(W, vizLabProblems({ sim: "nope" }, null, SIMS).length === 1, "viz-lab: unknown sims are reported");
+  check(W, vizLabProblems({ sim: "bst", input: "1, 1" }, null, SIMS).length === 1, "viz-lab: bad input is reported");
+  check(W, vizLabProblems({ sim: "bst", ops: [{ op: "insrt" }, { op: "insert", params: { x: 500 } }, { op: "insert", params: { y: 1 } }] }, null, SIMS).length === 3, "viz-lab: unknown ops, out-of-range and unknown params are reported");
+  check(W, vizLabProblems({ sim: "bst", allow: ["insert"] }, { ran: "delete" }, SIMS).length === 1, "viz-lab: a goal op outside allow is reported");
+  check(W, vizLabProblems({ sim: "bst" }, { solved: true }, SIMS).length === 1, "viz-lab: unknown goal keys are reported");
+  check(W, vizLabProblems({ sim: "bst", practice: ["x"] }, { practiceCorrect: 0 }, SIMS).length === 2, "viz-lab: unknown practice ids and a zero practice goal are reported");
+
+  // blanks questions
+  const b1 = parseBlanks("for ___ in range(___):\n    print(i)");
+  check(W, b1.slots === 2 && b1.problems.length === 0 && b1.lines[0].length === 5, "blanks: ___ slots are numbered left to right");
+  const b2 = parseBlanks("x = {{1}} + {{0}}");
+  check(W, b2.slots === 2 && b2.problems.length === 0 && b2.lines[0][1].slot === 1, "blanks: {{n}} slots keep their numbers");
+  check(W, parseBlanks("a ___ {{0}}").problems.length > 0 && parseBlanks("x = {{1}}").problems.length > 0 && parseBlanks("no blanks").problems.length > 0, "blanks: mixed styles, gaps and no blanks are problems");
+  check(W, blankIsRight(["len(xs)"], "  len(xs) ") && !blankIsRight(["True"], "true"), "blanks: answers are trimmed but case-sensitive");
+  const q = { type: "blanks", code: "for ___ in ___:", answers: [["i"], ["xs"]], options: ["i", "xs", "j"], hint: "Name the loop variable, then the list." };
+  check(W, blanksProblems(q).length === 0, `blanks: a good question passes (${blanksProblems(q)})`);
+  check(W, blanksProblems({ ...q, hint: undefined }).length === 1, "blanks: a hint is required");
+  check(W, blanksProblems({ ...q, options: ["i"] }).length === 1, "blanks: the word bank must hold every answer");
+  check(W, blanksProblems({ ...q, answers: [["i"]] }).length === 1, "blanks: one answer list per blank");
 }
 
 // ── per sim ──
