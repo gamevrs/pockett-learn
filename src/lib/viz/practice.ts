@@ -1,4 +1,4 @@
-import { pickTarget, resolveFrames, traceProblems, type ResolvedFrame } from "../../learn/widgets/iv/model.ts";
+import { nodeLabel, pickTarget, resolveFrames, traceProblems, type ResolvedFrame } from "../../learn/widgets/iv/model.ts";
 import type { VizQuestion } from "./types.ts";
 
 /** Checking and describing generated practice questions (the contract is VizQuestion in types.ts). */
@@ -40,8 +40,14 @@ export function practiceAnswerText(q: VizQuestion): string {
       return Array.isArray(q.answer) ? q.answer[0] : String(q.answer);
     case "order":
       return (q.answer as string[]).join(" → ");
-    case "pick":
-      return typeof q.answer === "number" ? `index ${q.answer}` : String(q.answer);
+    case "pick": {
+      if (typeof q.answer === "number") return `index ${q.answer}`;
+      // a node id reads as its label (BST ids are "n3", list ids can repeat a value with a suffix)
+      const f = q.frame ? resolveFrames([q.frame])[0] : null;
+      const m = /^(\d+),(\d+)$/.exec(String(q.answer));
+      if (f?.grid && m) return `row ${m[1]}, column ${m[2]}`;
+      return f ? nodeLabel(f, String(q.answer)) : String(q.answer);
+    }
     default:
       return String(q.answer);
   }

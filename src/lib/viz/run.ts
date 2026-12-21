@@ -44,13 +44,17 @@ export type ParamCheck = { ok: true; params: VizParams } | { ok: false; error: s
 /**
  * Fill defaults and check the values: numbers inside min..max (whole numbers), choices among the options, toggles
  * boolean, text within maxLength. Strings for number params (from a text field) are converted. Unknown keys are an error.
+ * A param left out (undefined) takes its default; "" is kept for text params, so an op must accept or refuse empty text.
  */
 export function resolveParams<S>(op: VizOp<S>, state: S, given: Record<string, unknown> = {}): ParamCheck {
   const specs = op.params ?? [];
   for (const k of Object.keys(given)) if (!specs.some((p) => p.id === k)) return { ok: false, error: `${op.label} has no “${k}” setting.` };
   const out: VizParams = {};
   for (const p of specs) {
-    const raw = given[p.id] === undefined || given[p.id] === "" ? paramDefault(p, state) : given[p.id];
+    // missing means "use the default". An empty string is a value for a text param (Build from an empty list), but
+    // for a number param it is a cleared field, which falls back to the default too.
+    const g = given[p.id];
+    const raw = g === undefined || (g === "" && p.kind !== "text") ? paramDefault(p, state) : g;
     if (p.kind === "number") {
       const v = typeof raw === "string" ? Number(raw.trim()) : raw;
       if (typeof v !== "number" || !Number.isFinite(v) || !Number.isInteger(v)) return { ok: false, error: `${p.label} must be a whole number.` };

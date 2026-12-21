@@ -133,7 +133,7 @@ function trialFrames(x: number): { frames: VizFrame[]; factor: number } {
   return { frames, factor: x };
 }
 
-const base = numbersInput({ label: "Up to n", minLen: 1, maxLen: 1, min: 2, max: MAX_N, randomLen: [1, 1], default: "100" });
+const base = numbersInput({ label: "Up to n", minLen: 1, maxLen: 1, min: 2, max: MAX_N, default: "100" });
 
 const input: VizInput<number[]> = {
   ...base,

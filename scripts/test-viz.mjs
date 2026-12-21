@@ -29,7 +29,7 @@ const { createRng } = await load("lib/viz/rng.ts");
 const { questionProblems, checkPractice, normalizeText } = await load("lib/viz/practice.ts");
 const { checkVizLab, stableJson } = await load("lib/viz/goals.ts");
 const { numbersInput, graphInput, pointsInput } = await load("lib/viz/input.ts");
-const { traceProblems } = await load("learn/widgets/iv/model.ts");
+const { traceProblems, resolveFrames } = await load("learn/widgets/iv/model.ts");
 const { vizLabProblems } = await load("learn/widgets/viz/model.ts");
 const { parseBlanks, blanksProblems, blankIsRight } = await load("learn/blanks.ts");
 
@@ -58,6 +58,26 @@ if (!only.length) {
   check(W, !g.parse("A-A").ok && !g.parse("A-B, B-A").ok && !g.parse("A=B").ok, "graph: loops, duplicates and junk are rejected");
   check(W, !graphInput({ directed: false, weighted: false, default: "" }).parse("A-B:3").ok, "graph: weights are rejected on an unweighted graph");
   check(W, pointsInput({ default: "" }).parse("1 2, 3 4").ok, "points parse");
+  // Random's default length stays inside tiny limits, and single-number help reads naturally
+  for (const [lo, hi] of [[1, 1], [2, 2], [1, 3], [0, 4], [5, 5]]) {
+    const spec = numbersInput({ minLen: lo, maxLen: hi, default: "1" });
+    for (const s of seeds(20)) check(W, spec.parse(spec.random(createRng(s))).ok, `numbers: random parses for minLen ${lo}, maxLen ${hi}`);
+  }
+  check(W, numbersInput({ minLen: 1, maxLen: 1, default: "1" }).help.startsWith("One whole number from"), "numbers: one-number help says \"One whole number\"");
+  // random points keep their spacing (in drawn units), so circles never overlap
+  const pts = pointsInput({ minPoints: 12, maxPoints: 12, default: "" });
+  for (const s of seeds(30)) {
+    const r = pts.parse(pts.random(createRng(s)));
+    const ok = r.ok && r.value.every((p, i) => r.value.every((q, j) => i === j || Math.hypot(p.x - q.x, (p.y - q.y) * 0.62) >= 9));
+    check(W, ok, `points: random points for seed ${s} are spread out`);
+  }
+  // frames: null clears a carried-over picture; labels, string edge labels, self-loops and grid roles validate
+  const cleared = resolveFrames([{ array: [1, 2], graph: { nodes: [{ id: "a", x: 1, y: 1 }] }, note: "a" }, { array: null, graph: null, note: "b" }, { note: "c" }]);
+  check(W, cleared[1].array === undefined && cleared[1].graph === undefined && cleared[2].array === undefined && cleared[0].array?.length === 2, "frames: null clears array and graph from that frame on");
+  check(W, traceProblems({ frames: [{ graph: { nodes: [{ id: "n1", x: 10, y: 10, label: "5" }, { id: "n2", x: 50, y: 10, label: "5" }], edges: [["n1", "n2", "2/5"], ["n2", "n2"]] }, note: "x" }] }).length === 0, "frames: labels, string edge labels and self-loops are valid");
+  check(W, traceProblems({ frames: [{ grid: [[1, 2]], cells: [{ r: 0, c: 0, role: "found" }, { r: 0, c: 1, tone: "done", role: "removed" }], note: "x" }] }).length === 0, "frames: grid cells take roles");
+  check(W, traceProblems({ frames: [{ grid: [[1]], cells: [{ r: 0, c: 0 }], note: "x" }, { grid: [[1]], cells: [{ r: 0, c: 0, role: "bogus" }], note: "y" }] }).length === 2, "frames: a cell needs a tone or a known role");
+  check(W, traceProblems({ frames: [{ graph: { nodes: [{ id: "a", x: 1, y: 1 }, { id: "a", x: 2, y: 2 }] }, note: "x" }] }).length === 1, "frames: graph node ids must be unique");
   check(W, normalizeText(" 1, 2;3  ") === "1 2 3", "practice: text answers normalise separators");
   check(W, checkPractice({ kind: "text", answer: ["a b"], prompt: "?", explanation: "x" }, "A,  B"), "practice: text answers are case-insensitive");
   check(W, checkVizLab({ ran: ["insert"], snapshot: { b: 1, a: [2] }, practiceCorrect: 2 }, { ran: "insert", stateEquals: { a: [2], b: 1 }, practiceCorrect: 2 }), "goals: all keys hold");
@@ -181,6 +201,28 @@ for (const sim of SIMS) {
     }
   }
   check(W, runs > 0, `no op ever ran without an error (${refused} refused)`);
+
+  // an empty text param is a value, not "use the default": every op must refuse it cleanly or draw valid frames
+  {
+    const init = initFromText(sim, sim.input.default);
+    if (init.ok) {
+      for (const op of sim.ops) {
+        for (const p of op.params ?? []) {
+          if (p.kind !== "text") continue;
+          const where = `op "${op.id}" with an empty "${p.id}"`;
+          let out;
+          try {
+            out = runOp(sim, init.state, op.id, { [p.id]: "" });
+          } catch (e) {
+            fail(W, `${where} threw ${e.message}`);
+            continue;
+          }
+          check(W, Boolean(out.error) || out.frames.length > 0, `${where}: neither refused nor drew a frame`);
+          if (!out.error) validate(where, out.frames);
+        }
+      }
+    }
+  }
 
   // practice
   for (const gen of sim.practice) {

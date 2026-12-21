@@ -67,7 +67,7 @@ export function PracticePanel({ sim, only, onAnswered }: { sim: AnySim; only?: s
       <div className="flex flex-wrap items-center gap-2">
         {gens.length > 1 && (
           <select
-            className="input !h-10 !w-auto min-w-0 max-w-full flex-1 !text-sm sm:flex-none"
+            className="input !h-10 min-w-0 max-w-full basis-full !text-sm sm:!w-auto sm:basis-auto sm:flex-none"
             value={kind}
             onChange={(e) => {
               setKind(e.target.value);

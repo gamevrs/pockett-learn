@@ -10,7 +10,8 @@ import type { VizTestKit } from "../../testkit.ts";
 
 type N = { id: string; value: number };
 type S = { nodes: N[]; useTail: boolean };
-const ZW = /\u200b/g;
+/** What a drawn node shows: its label (ids of repeated values differ, labels repeat). */
+const shownAs = (f: VizFrame | undefined, id: string) => f?.graph?.nodes?.find((nd) => nd.id === id)?.label ?? id;
 const FULL: Record<string, string> = { hd: "head", tl: "tail", h: "head", t: "tail" };
 
 const badgeNames = (b: string | undefined) => (b ? b.split(",").map((x) => FULL[x] ?? x) : []);
@@ -27,7 +28,7 @@ function walkFromHead(f: VizFrame): string[] {
   const seen = new Set<string>();
   while (at !== undefined && !seen.has(at)) {
     seen.add(at);
-    out.push(at.replace(ZW, ""));
+    out.push(shownAs(f, at));
     if (at === "null") break;
     at = next.get(at);
   }
@@ -87,7 +88,7 @@ export default function test(t: VizTestKit) {
       t.equal(after.nodes.map((m) => m.value), model, `${where}: values match the model`);
       t.check(after.useTail === useTail, `${where}: tail flag kept`);
       t.check(new Set(after.nodes.map((m) => m.id)).size === after.nodes.length, `${where}: node ids are unique`);
-      t.check(after.nodes.every((m) => m.id.replace(ZW, "") === String(m.value)), `${where}: ids read as values`);
+      t.check(after.nodes.every((m) => m.id.split("#")[0] === String(m.value)), `${where}: ids start with their values`);
       t.check(out.frames.every(outDegreeOk), `${where}: every frame has at most one next pointer per node`);
       const last = out.frames[out.frames.length - 1];
       t.equal(walkFromHead(last), [...model.map(String), "null"], `${where}: the last frame's chain from head`);
@@ -149,7 +150,7 @@ export default function test(t: VizTestKit) {
         cur = nx;
       }
       const at = which === "prev" ? prev : cur;
-      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.id.replace(ZW, "");
+      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.label;
       t.equal(label, at < 0 ? "null" : String(values[at]), `reverse-pointers ${which} after ${k} on ${values}`);
     }
   }

@@ -1,4 +1,4 @@
-import type { CellTone } from "../../../../learn/widgets/iv/model.ts";
+import type { CellTone, GridCellMark, Role } from "../../../../learn/widgets/iv/model.ts";
 import { stringInput } from "../../input.ts";
 import type { Parsed, Rng, VizFrame, VizInput, VizPreset } from "../../types.ts";
 
@@ -12,8 +12,8 @@ import type { Parsed, Rng, VizFrame, VizInput, VizPreset } from "../../types.ts"
  *   row 1  "T"  the text
  *   row 2  "P"  the pattern, shifted so pattern[0] sits under text[shift]
  *   more rows (failure table, hashes) can be added under those.
- * Tones: outlined (path) = already matched at this shift, filled (active) = compared now and equal (or a whole match),
- * dark (wall) = compared now and unequal.
+ * Colour roles, as arrays use them: found = compared now and equal (or a whole match, or where a match starts),
+ * removed = compared now and unequal, sorted = already matched at this shift. Tones: outlined (path) = a window.
  */
 
 export interface TextPattern {
@@ -74,6 +74,8 @@ export interface ExtraRow {
   at?: number;
   /** Tones by index into `values`. */
   tones?: Record<number, CellTone>;
+  /** Colour roles by index into `values` (a role wins over a tone on the same cell). */
+  roles?: Record<number, Role>;
 }
 
 export interface AlignMarks {
@@ -100,7 +102,7 @@ export interface AlignMarks {
   labels?: [string, string];
 }
 
-/** The grid and tones for one alignment of the pattern under the text. */
+/** The grid and its marks for one alignment of the pattern under the text. */
 export function alignGrid(text: string, pattern: string, o: AlignMarks): Pick<VizFrame, "grid" | "cells"> {
   const n = text.length;
   const m = pattern.length;
@@ -111,23 +113,23 @@ export function alignGrid(text: string, pattern: string, o: AlignMarks): Pick<Vi
   const prow = blank();
   if (!o.hidePattern) for (let j = 0; j < m; j++) prow[o.shift + j] = pattern[j];
   const grid: (number | string)[][] = [["i", ...idx], [o.labels?.[0] ?? "T", ...trow], [o.labels?.[1] ?? "P", ...prow]];
-  const cells: NonNullable<VizFrame["cells"]> = [];
+  const cells: GridCellMark[] = [];
   const found = new Set(o.found ?? []);
   for (let r = 0; r < grid.length + (o.rows?.length ?? 0); r++) cells.push({ r, c: 0, tone: "done" });
-  for (let c = 0; c < n; c++) cells.push({ r: 0, c: c + 1, tone: found.has(c) ? "active" : "done" });
-  const pair = (j: number, tone: CellTone) => {
+  for (let c = 0; c < n; c++) cells.push(found.has(c) ? { r: 0, c: c + 1, role: "found" } : { r: 0, c: c + 1, tone: "done" });
+  const pair = (j: number, role: Role) => {
     const c = o.shift + j + 1;
-    if (c - 1 < n) cells.push({ r: 1, c, tone });
-    cells.push({ r: 2, c, tone });
+    if (c - 1 < n) cells.push({ r: 1, c, role });
+    cells.push({ r: 2, c, role });
   };
   for (const c of o.window ?? []) if (c < n) cells.push({ r: 1, c: c + 1, tone: "path" });
   if (!o.hidePattern) for (const j of o.pwindow ?? []) cells.push({ r: 2, c: o.shift + j + 1, tone: "path" });
   if (!o.hidePattern) {
-    if (o.whole) for (let j = 0; j < m; j++) pair(j, "active");
+    if (o.whole) for (let j = 0; j < m; j++) pair(j, "found");
     else {
-      for (const j of o.matched ?? []) pair(j, "path");
-      if (o.hit !== undefined) pair(o.hit, "active");
-      if (o.miss !== undefined) pair(o.miss, "wall");
+      for (const j of o.matched ?? []) pair(j, "sorted");
+      if (o.hit !== undefined) pair(o.hit, "found");
+      if (o.miss !== undefined) pair(o.miss, "removed");
     }
   }
   for (const row of o.rows ?? []) {
@@ -137,8 +139,9 @@ export function alignGrid(text: string, pattern: string, o: AlignMarks): Pick<Vi
     row.values.forEach((v, i) => (line[at + i] = v));
     grid.push([row.label, ...line]);
     for (const [i, tone] of Object.entries(row.tones ?? {})) cells.push({ r, c: at + Number(i) + 1, tone });
+    for (const [i, role] of Object.entries(row.roles ?? {})) cells.push({ r, c: at + Number(i) + 1, role });
   }
-  // later tones win in the renderer's map, so drop earlier duplicates for clarity
+  // a later mark on the same cell replaces an earlier one
   const seen = new Map<string, number>();
   cells.forEach((cell, i) => seen.set(`${cell.r},${cell.c}`, i));
   return { grid, cells: cells.filter((cell, i) => seen.get(`${cell.r},${cell.c}`) === i) };

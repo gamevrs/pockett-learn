@@ -10,7 +10,8 @@ import type { VizTestKit } from "../../testkit.ts";
 
 type N = { id: string; value: number };
 type S = { ring: N[]; tail: number };
-const ZW = /\u200b/g;
+/** What a drawn node shows: its label (ids of repeated values differ, labels repeat). */
+const shownAs = (f: VizFrame | undefined, id: string) => f?.graph?.nodes?.find((nd) => nd.id === id)?.label ?? id;
 const FULL: Record<string, string> = { hd: "head", tl: "tail", h: "head", t: "tail" };
 const names = (b?: string) => (b ? b.split(",").map((x) => FULL[x] ?? x) : []);
 const badged = (f: VizFrame, name: string) => Object.entries(f.graph?.badges ?? {}).filter(([, b]) => names(b).includes(name)).map(([id]) => id);
@@ -30,7 +31,7 @@ function ringWalk(f: VizFrame): { values: string[]; closed: boolean; oneNext: bo
   const seen = new Set<string>();
   while (at !== undefined && !seen.has(at)) {
     seen.add(at);
-    values.push(at.replace(ZW, ""));
+    values.push(shownAs(f, at));
     at = next.get(at);
   }
   return { values, closed: at === head && seen.size === (f.graph?.nodes?.length ?? 0), oneNext };
@@ -119,12 +120,12 @@ export default function test(t: VizTestKit) {
   for (const d of [1, 2, 3] as const) {
     for (const q of t.questions("survivor", d, 40)) {
       const { values, k } = q.data as { values: number[]; k: number };
-      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.id.replace(ZW, "");
+      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.label;
       t.equal(label, String(josephus(values, k).survivor), `survivor of ${values} k=${k}`);
     }
     for (const q of t.questions("head-after", d, 40)) {
       const { values, k } = q.data as { values: number[]; k: number };
-      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.id.replace(ZW, "");
+      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.label;
       t.equal(label, String(values[k % values.length]), `head after rotate(${k}) of ${values}`);
     }
     for (const q of t.questions("after-ops", d, 40)) {

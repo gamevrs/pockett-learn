@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, type LNode } from "./singly-linked-list.ts";
+import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, type LNode } from "./_linked.ts";
 
 /**
  * Queue (first in, first out), built two ways. Circular array: `front` is the index of the oldest item and `size`

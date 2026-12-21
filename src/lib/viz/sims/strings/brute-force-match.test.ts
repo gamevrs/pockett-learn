@@ -42,15 +42,15 @@ export default function test(t: VizTestKit) {
     t.equal(out.frames.at(-1)!.vars?.comparisons, cost, `final comparison counter of ${text}`);
     // match frames are exactly the match positions, and the index row of the last frame marks them
     t.equal(out.frames.filter((f) => f.line === 5).map((f) => f.vars?.s), pos, `match frames of ${text}`);
-    const lit = (out.frames.at(-1)!.cells ?? []).filter((c) => c.r === 0 && c.tone === "active").map((c) => c.c - 1);
+    const lit = (out.frames.at(-1)!.cells ?? []).filter((c) => c.r === 0 && c.role === "found").map((c) => c.c - 1);
     t.equal(lit.sort((a, b) => a - b), pos, `found marks of ${text}`);
     // every compare frame shows the right letters under each other
     for (const f of out.frames.filter((f) => f.line === 3)) {
       const s = f.vars!.s as number;
       const j = f.vars!.j as number;
       t.check(f.grid![1][s + j + 1] === state.text[s + j] && f.grid![2][s + j + 1] === state.pattern[j], `compare frame letters line up for ${text}`);
-      const tone = f.cells!.find((c) => c.r === 2 && c.c === s + j + 1)?.tone;
-      t.check(tone === (state.text[s + j] === state.pattern[j] ? "active" : "wall"), `compare frame tone for ${text} at s=${s} j=${j}`);
+      const tone = f.cells!.find((c) => c.r === 2 && c.c === s + j + 1)?.role;
+      t.check(tone === (state.text[s + j] === state.pattern[j] ? "found" : "removed"), `compare frame tone for ${text} at s=${s} j=${j}`);
     }
   }
   t.equal(t.run(t.init("aaaaaaaaab aaab"), "search").result, "1 match (at 6), 28 comparisons", "worst-case preset");

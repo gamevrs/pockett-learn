@@ -1,4 +1,4 @@
-import type { CellTone } from "../../../../learn/widgets/iv/model.ts";
+import type { CellTone, Role } from "../../../../learn/widgets/iv/model.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
 import { alignGrid, listAnd, plural, randomWord, textPatternInput, type TextPattern } from "./_match.ts";
 
@@ -82,7 +82,7 @@ function searchFrames(text: string, p: string, q: number): VizFrame[] {
   let hp: number | string = "–";
   let h: number | string = "–";
   const vars = (s: number | string) => ({ s, "hash(P)": hp, h, comparisons, spurious });
-  const hrow = (tones: Record<number, CellTone> = {}) => ({ label: "h", values: hashes.slice(), tones });
+  const hrow = (tones: Record<number, CellTone> = {}, roles: Record<number, Role> = {}) => ({ label: "h", values: hashes.slice(), tones, roles });
   frames.push({
     ...alignGrid(text, p, { shift: 0, rows: [hrow()] }),
     vars: vars(0),
@@ -130,10 +130,10 @@ function searchFrames(text: string, p: string, q: number): VizFrame[] {
       }
       if (j === m) {
         found.push(s);
-        frames.push({ ...alignGrid(text, p, { shift: s, whole: true, found, rows: [hrow({ [s]: "active" })] }), vars: vars(s), line: 6, note: `All ${m} letters match: the pattern occurs at ${s}.` });
+        frames.push({ ...alignGrid(text, p, { shift: s, whole: true, found, rows: [hrow({}, { [s]: "found" })] }), vars: vars(s), line: 6, note: `All ${m} letters match: the pattern occurs at ${s}.` });
       } else {
         spurious++;
-        frames.push({ ...alignGrid(text, p, { shift: s, matched: range(j), miss: j, found, rows: [hrow({ [s]: "wall" })] }), vars: vars(s), line: 6, note: `A spurious hit: the hashes collide (both ${hp} mod ${q}) but the strings differ. A bigger q makes this rarer.` });
+        frames.push({ ...alignGrid(text, p, { shift: s, matched: range(j), miss: j, found, rows: [hrow({}, { [s]: "removed" })] }), vars: vars(s), line: 6, note: `A spurious hit: the hashes collide (both ${hp} mod ${q}) but the strings differ. A bigger q makes this rarer.` });
       }
     }
     if (s + m < n) {
@@ -150,7 +150,7 @@ function searchFrames(text: string, p: string, q: number): VizFrame[] {
     }
   }
   frames.push({
-    ...alignGrid(text, p, { shift: 0, hidePattern: true, found, rows: [{ label: "h", values: hashes.slice(), tones: Object.fromEntries(hashes.map((x, i) => [i, x === hp ? (found.includes(i) ? "active" : "wall") : "done"])) as Record<number, CellTone> }] }),
+    ...alignGrid(text, p, { shift: 0, hidePattern: true, found, rows: [hrow(Object.fromEntries(hashes.flatMap((x, i) => (x === hp ? [] : [[i, "done"]]))) as Record<number, CellTone>, Object.fromEntries(hashes.flatMap((x, i) => (x === hp ? [[i, found.includes(i) ? "found" : "removed"]] : []))) as Record<number, Role>)] }),
     vars: vars("–"),
     line: 9,
     note: `${found.length ? `Found at ${listAnd(found)}` : "No match"}; ${plural(spurious, "spurious hit")}, ${plural(comparisons, "letter comparison")} for ${plural(n - m + 1, "window")}.`,
@@ -195,7 +195,7 @@ export default defineSim<State, TextPattern>({
   category: "strings",
   summary: "Hash every window with a rolling hash and check letters only when the hashes agree.",
   intro:
-    "Each letter is a number (a = 1 … z = 26) and a window's hash reads its letters as base-10 digits, mod a small prime q. The next window's hash is **rolled** from the last in one step: take off the leaving letter, shift a digit, add the new one.\n\nThe **h** row holds each window's hash. Only a window whose hash equals the pattern's is compared letter by letter; if the letters differ, that is a **spurious hit** (a dark hash). Try q = 7 to see many, and q = 101 to see them vanish.",
+    "Each letter is a number (a = 1 … z = 26) and a window's hash reads its letters as base-10 digits, mod a small prime q. The next window's hash is **rolled** from the last in one step: take off the leaving letter, shift a digit, add the new one.\n\nThe **h** row holds each window's hash. Only a window whose hash equals the pattern's is compared letter by letter; if the letters differ, that is a **spurious hit** (a red dashed hash). Try q = 7 to see many, and q = 101 to see them vanish.",
   kind: "algorithm",
   keywords: ["rabin karp", "rolling hash", "polynomial hash", "spurious hit", "hash collision", "fingerprint"],
   complexity: [

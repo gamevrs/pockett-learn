@@ -1,5 +1,6 @@
 import { numbersInput } from "../../input.ts";
-import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
+import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues, unsorted } from "./_sort-kit.ts";
 
 /**
  * Selection sort on bars. Each pass scans the unsorted part for its smallest value and swaps it to the front of that
@@ -16,23 +17,6 @@ const CODE = [
   "    if a[j] < a[min]: min = j",
   "  if min != i: swap a[i] and a[min]",
 ];
-
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
-}
 
 /** The plain algorithm on tagged items, no frames: the array after each pass, and the counters. */
 export function selectionTrace(input: number[]) {
@@ -113,14 +97,6 @@ function sortFrames(input: number[]) {
   }
   push({ roles: { sorted: range(0, n) }, vars: { i: "–", min: "–", swaps }, note: `Sorted with ${plural(comparisons, "comparison")} and ${plural(swaps, "swap")}. The last value is in place once the rest are.` });
   return { frames, comparisons, swaps };
-}
-
-function unsorted(rng: Rng, n: number, hi: number): number[] {
-  for (let tries = 0; tries < 20; tries++) {
-    const a = rng.distinct(n, 1, hi);
-    if (a.some((v, i) => i > 0 && a[i - 1] > v)) return a;
-  }
-  return range(0, n).map((i) => n - i);
 }
 
 export default defineSim<State, number[]>({

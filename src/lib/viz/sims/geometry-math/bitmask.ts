@@ -28,7 +28,7 @@ const CODE: Record<string, string[]> = {
   toggle: ["m = 1 << j", "S = S ^ m         (XOR flips bit j)", "return S"],
   lowbit: ["if S == 0: return 0", "flipped = ~S", "neg = flipped + 1   (two's complement: -S)", "low = S & neg", "return low"],
   subsets: ["sub = S", "loop:", "  visit sub", "  if sub == 0: stop", "  sub = (sub - 1) & S"],
-  popcount: ["count = 0", "while S != 0:", "  S = S & (S - 1)   (drops the lowest 1)", "  count = count + 1", "return count"],
+  popcount: ["x = S; count = 0   (x is a working copy)", "while x != 0:", "  x = x & (x - 1)   (drops the lowest 1)", "  count = count + 1", "return count"],
 };
 
 function bitsFrame(x: number, note: string, extra: Partial<VizFrame> = {}): VizFrame {
@@ -159,24 +159,24 @@ function lowbitFrames(mask: number): VizFrame[] {
 }
 
 function popcountFrames(mask: number): { frames: VizFrame[]; count: number } {
-  const frames: VizFrame[] = [bitsFrame(mask, `Count the 1 bits of ${mask}. Each round removes exactly one 1, so the loop runs once per 1.`, { line: 1, vars: { S: mask, count: 0 } })];
+  const frames: VizFrame[] = [bitsFrame(mask, `Count the 1 bits of S = ${mask}. Copy it to x, so S stays as it is; each round removes exactly one 1 from x, so the loop runs once per 1.`, { line: 1, vars: { S: mask, x: mask, count: 0 } })];
   let s = mask;
   let count = 0;
   while (s !== 0) {
     const k = lowIndex(s);
     frames.push(
-      bitsFrame(s, `S − 1 turns bit ${k}, the lowest 1, into 0 and the bits below it into 1s; & S then clears all of those.`, {
+      bitsFrame(s, `x − 1 turns bit ${k}, the lowest 1, into 0 and the bits below it into 1s; & x then clears all of those.`, {
         pointers: { low: k },
         roles: { removed: [k] },
         line: 3,
-        vars: { S: s, count },
+        vars: { S: mask, x: s, count },
       }),
     );
     s = s & (s - 1);
     count++;
-    frames.push(bitsFrame(s, `Bit ${k} is gone: S = ${s}, count = ${count}.`, { pointers: { low: k }, roles: { swap: [k] }, line: 4, vars: { S: s, count } }));
+    frames.push(bitsFrame(s, `Bit ${k} is gone: x = ${s}, count = ${count}.`, { pointers: { low: k }, roles: { swap: [k] }, line: 4, vars: { S: mask, x: s, count } }));
   }
-  frames.push(bitsFrame(s, `S is 0, so the count is ${count}.`, { line: 5, vars: { S: 0, count } }));
+  frames.push(bitsFrame(s, `x is 0, so S = ${mask} had ${count} set bit${count === 1 ? "" : "s"}.`, { line: 5, vars: { S: mask, x: 0, count } }));
   return { frames, count };
 }
 
@@ -188,7 +188,6 @@ const base = numbersInput({
   maxLen: 1,
   min: 0,
   max: FULL,
-  randomLen: [1, 1],
   default: "178",
   presets: [
     { label: "178 = 10110010", text: "178" },
@@ -236,7 +235,7 @@ export default defineSim<State, number[]>({
     { label: "Set, clear, toggle, check", value: "O(1)", note: "One shift and one AND, OR or XOR." },
     { label: "Lowest set bit", value: "O(1)", note: "S & -S, used by Fenwick trees." },
     { label: "All submasks of S", value: "O(2^k)", note: "k is the number of 1s in S; each step costs O(1)." },
-    { label: "Popcount by S & (S - 1)", value: "O(k)", note: "One round per 1 bit." },
+    { label: "Popcount by x & (x - 1)", value: "O(k)", note: "One round per 1 bit of S, on a working copy x." },
   ],
   input,
   init: ([mask]) => ({ mask }),

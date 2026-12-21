@@ -1,4 +1,4 @@
-import type { CellTone } from "../../../../learn/widgets/iv/model.ts";
+import type { CellTone, Role } from "../../../../learn/widgets/iv/model.ts";
 import { stringInput } from "../../input.ts";
 import { defineSim, type Parsed, type VizFrame, type VizInput, type VizQuestion } from "../../types.ts";
 import { listAnd, plural, randomWord } from "./_match.ts";
@@ -115,21 +115,24 @@ function zGrid(s: string, Z: (number | string)[], o: Look = {}): Pick<VizFrame, 
     ["s", ...s.split("")],
     ["Z", ...Array.from({ length: n }, (_, i) => (i === 0 ? "–" : (Z[i] ?? "")))],
   ];
-  const tones = new Map<string, CellTone>();
-  const set = (r: number, c: number, t: CellTone) => tones.set(`${r},${c + 1}`, t);
-  for (let r = 0; r < 3; r++) tones.set(`${r},0`, "done");
+  // one mark per cell, the last one set wins: a tone, or a colour role (matched letters are settled, the pair
+  // compared now is found when equal and removed when not)
+  const marks = new Map<string, { tone: CellTone } | { role: Role }>();
+  const set = (r: number, c: number, t: CellTone) => marks.set(`${r},${c + 1}`, { tone: t });
+  const role = (r: number, c: number, x: Role) => marks.set(`${r},${c + 1}`, { role: x });
+  for (let r = 0; r < 3; r++) marks.set(`${r},0`, { tone: "done" });
   for (let c = 0; c < n; c++) set(0, c, o.box && c >= o.box[0] && c < o.box[1] ? "path" : "done");
   if (o.matched) {
     const [i, z] = o.matched;
     for (let k = 0; k < z; k++) {
-      set(1, k, "path");
-      set(1, i + k, "path");
+      role(1, k, "sorted");
+      role(1, i + k, "sorted");
     }
   }
-  if (o.hit) for (const c of o.hit) set(1, c, "active");
-  if (o.miss) for (const c of o.miss) set(1, c, "wall");
+  if (o.hit) for (const c of o.hit) role(1, c, "found");
+  if (o.miss) for (const c of o.miss) role(1, c, "removed");
   for (const [c, t] of Object.entries(o.zTone ?? {})) set(2, Number(c), t);
-  return { grid, cells: [...tones].map(([k, tone]) => ({ r: Number(k.split(",")[0]), c: Number(k.split(",")[1]), tone })) };
+  return { grid, cells: [...marks].map(([k, m]) => ({ r: Number(k.split(",")[0]), c: Number(k.split(",")[1]), ...m })) };
 }
 
 function runFrames(st: State): VizFrame[] {
@@ -215,7 +218,7 @@ export default defineSim<State, Value>({
   category: "strings",
   summary: "For every index, how far the string from there matches its own start, in linear time.",
   intro:
-    "Z[i] is the length of the longest stretch starting at i that matches the start of the string. The outlined indexes are the **Z-box**: the rightmost stretch found so far that copies a prefix. Inside it, the value at the mirrored index gives a head start, so letters inside the box are never compared twice.\n\nFilled letters are equal, dark letters differ, outlined letters already match. Type a text and a pattern to search: Z runs on pattern$text and every Z value equal to the pattern's length is a match.",
+    "Z[i] is the length of the longest stretch starting at i that matches the start of the string. The outlined indexes are the **Z-box**: the rightmost stretch found so far that copies a prefix. Inside it, the value at the mirrored index gives a head start, so letters inside the box are never compared twice.\n\nGreen letters are equal, red dashed letters differ, and lightly tinted letters already match. Type a text and a pattern to search: Z runs on pattern$text and every Z value equal to the pattern's length is a match.",
   kind: "algorithm",
   keywords: ["z algorithm", "z array", "z box", "prefix matching", "pattern matching"],
   complexity: [

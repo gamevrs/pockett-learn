@@ -120,7 +120,7 @@ export default defineSim<State, TextPattern>({
   category: "strings",
   summary: "Slide the pattern under the text one place at a time and compare letter by letter.",
   intro:
-    "The top row is the text and the row under it is the pattern, lined up at the current **shift**. At each shift the letters are compared left to right; the first mismatch ends that shift and the pattern slides one place right.\n\nA filled pair matched just now and a dark pair is a mismatch; outlined letters already matched at this shift. A filled index in the top row is where a match starts.",
+    "The top row is the text and the row under it is the pattern, lined up at the current **shift**. At each shift the letters are compared left to right; the first mismatch ends that shift and the pattern slides one place right.\n\nA green pair matched just now and a red dashed pair is a mismatch; lightly tinted letters already matched at this shift. A green index in the top row is where a match starts.",
   kind: "algorithm",
   keywords: ["naive string matching", "substring search", "pattern matching", "strstr", "indexOf"],
   complexity: [

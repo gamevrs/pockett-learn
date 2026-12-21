@@ -1,5 +1,6 @@
 import { numbersInput } from "../../input.ts";
 import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, range } from "./_sort-kit.ts";
 
 /**
  * Bubble sort on bars. Each pass walks left to right comparing neighbours and swapping any pair that is out of order,
@@ -18,8 +19,6 @@ const CODE = [
   "  if early exit and not swapped:",
   "    stop: the array is sorted",
 ];
-
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
 
 /** The plain algorithm, no frames: the array after each pass, the swap count and the passes made. */
 export function bubbleTrace(input: number[], earlyExit: boolean) {
@@ -92,8 +91,6 @@ function sortFrames(input: number[], earlyExit: boolean): { frames: VizFrame[]; 
   frames.push({ array: a.slice(), roles: { sorted: range(0, n) }, vars: vars(passes, false), note: `Sorted after ${passes} passes and ${swaps} swaps.` });
   return { frames, swaps, passes };
 }
-
-const list = (a: number[]) => a.join(", ");
 
 export default defineSim<State, number[]>({
   slug: "bubble-sort",

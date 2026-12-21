@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { chainGraph, freshId, makeNodes, type LNode } from "./singly-linked-list.ts";
+import { chainGraph, freshId, makeNodes, type LNode } from "./_linked.ts";
 
 /**
  * Circular singly linked list that stores only `tail`: the last node points back to the first, so head is always

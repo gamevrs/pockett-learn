@@ -1,6 +1,7 @@
 import type { TreeNode } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues } from "./_sort-kit.ts";
 
 /**
  * Heap sort on bars, with the heap drawn as a tree. Index i's children are 2i + 1 and 2i + 2. First the array is made
@@ -22,23 +23,6 @@ const CODE = [
   "    if a[c] <= a[i]: stop",
   "    swap a[i] and a[c], then i = c",
 ];
-
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
-}
 
 /** The plain algorithm, no frames: the array after build-heap and after each extraction, and the counters. */
 export function heapTrace(input: number[]) {

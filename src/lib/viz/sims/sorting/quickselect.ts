@@ -1,6 +1,7 @@
 import { numbersInput } from "../../input.ts";
 import { createRng } from "../../rng.ts";
 import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range } from "./_sort-kit.ts";
 
 /**
  * Quickselect on bars: find the k-th smallest value without sorting everything. Each round partitions the current
@@ -23,9 +24,6 @@ const CODE = [
   "  else: lo = q + 1",
 ];
 
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const ordinal = (k: number) => {
   const s = k % 100 >= 11 && k % 100 <= 13 ? "th" : (["th", "st", "nd", "rd"][k % 10] ?? "th");
   return `${k}${s}`;

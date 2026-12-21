@@ -151,7 +151,7 @@ function extendedFrames(a: number, b: number): VizFrame[] {
   return frames;
 }
 
-const base = numbersInput({ label: "a, b", minLen: 2, maxLen: 2, min: 0, max: MAX, randomLen: [2, 2], default: "240, 46" });
+const base = numbersInput({ label: "a, b", minLen: 2, maxLen: 2, min: 0, max: MAX, default: "240, 46" });
 
 const input: VizInput<number[]> = {
   ...base,

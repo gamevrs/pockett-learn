@@ -57,7 +57,7 @@ class Ring {
 function expectedLinks(nodes: N[]): string[] {
   const out: string[] = [];
   for (let i = 0; i + 1 < nodes.length; i++) out.push(`${nodes[i].id}>${nodes[i + 1].id}`, `${nodes[i + 1].id}>${nodes[i].id}`);
-  if (nodes.length) out.push(`${nodes[0].id}>null\u200b`, `${nodes[nodes.length - 1].id}>null`);
+  if (nodes.length) out.push(`${nodes[0].id}>null-l`, `${nodes[nodes.length - 1].id}>null`);
   return out.sort();
 }
 

@@ -1,5 +1,6 @@
 import { numbersInput } from "../../input.ts";
-import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
+import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues, unsorted } from "./_sort-kit.ts";
 
 /**
  * Insertion sort on bars. The left part is kept in order; each step lifts the next value out as the key (its slot
@@ -18,23 +19,6 @@ const CODE = [
   "    j = j - 1",
   "  a[j + 1] = key",
 ];
-
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
-}
 
 /** The plain algorithm, no frames: the array after each outer step i (index 0 is after i = 1), and the counters. */
 export function insertionTrace(input: number[]) {
@@ -125,20 +109,6 @@ function sortFrames(input: number[]) {
   }
   push({ roles: { sorted: range(0, n) }, vars: { i: "–", key: "–", shifts }, note: `Sorted with ${plural(comparisons, "comparison")} and ${plural(shifts, "shift")}.` });
   return { frames, comparisons, shifts };
-}
-
-const inversions = (a: number[]) => {
-  let k = 0;
-  for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (a[i] > a[j]) k++;
-  return k;
-};
-
-function unsorted(rng: Rng, n: number, hi: number): number[] {
-  for (let tries = 0; tries < 20; tries++) {
-    const a = rng.distinct(n, 1, hi);
-    if (inversions(a) > 0) return a;
-  }
-  return range(0, n).map((i) => n - i);
 }
 
 export default defineSim<State, number[]>({

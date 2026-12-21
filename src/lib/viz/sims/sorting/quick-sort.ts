@@ -1,6 +1,7 @@
 import { numbersInput } from "../../input.ts";
 import { createRng } from "../../rng.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues } from "./_sort-kit.ts";
 
 /**
  * Quick sort on bars, with Lomuto or Hoare partitioning. Lomuto takes the last value as the pivot and gathers smaller
@@ -34,23 +35,6 @@ const CODE: Record<Scheme, string[]> = {
     "  quicksort(lo, j), then quicksort(j + 1, hi)",
   ],
 };
-
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
-}
 
 /**
  * The plain algorithm, no frames. Returns the counters, plus facts about the first partition (the array after it,

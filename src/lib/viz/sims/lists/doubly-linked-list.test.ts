@@ -10,14 +10,13 @@ import type { VizTestKit } from "../../testkit.ts";
 
 type N = { id: string; value: number };
 type S = { nodes: N[] };
-const ZW = /\u200b/g;
 const FULL: Record<string, string> = { hd: "head", tl: "tail", h: "head", t: "tail" };
 const names = (b?: string) => (b ? b.split(",").map((x) => FULL[x] ?? x) : []);
 
 function expectedLinks(nodes: N[]): string[] {
   const out: string[] = [];
   for (let i = 0; i + 1 < nodes.length; i++) out.push(`${nodes[i].id}>${nodes[i + 1].id}`, `${nodes[i + 1].id}>${nodes[i].id}`);
-  if (nodes.length) out.push(`${nodes[0].id}>null\u200b`, `${nodes[nodes.length - 1].id}>null`);
+  if (nodes.length) out.push(`${nodes[0].id}>null-l`, `${nodes[nodes.length - 1].id}>null`);
   return out.sort();
 }
 const drawnLinks = (f: VizFrame) => (f.graph?.edges ?? []).map(([a, b]) => `${a}>${b}`).sort();
@@ -59,7 +58,7 @@ export default function test(t: VizTestKit) {
         t.check(out.result === (at < 0 ? "not found" : `found at ${at}`), `${where}: result ${out.result}`);
       }
       t.equal(after.nodes.map((m) => m.value), model, `${where}: values match the model`);
-      t.check(new Set(after.nodes.map((m) => m.id)).size === after.nodes.length && after.nodes.every((m) => m.id.replace(ZW, "") === String(m.value)), `${where}: ids unique and read as values`);
+      t.check(new Set(after.nodes.map((m) => m.id)).size === after.nodes.length && after.nodes.every((m) => m.id.split("#")[0] === String(m.value)), `${where}: ids unique and start with their values`);
       const last = out.frames[out.frames.length - 1];
       t.equal(drawnLinks(last), expectedLinks(after.nodes), `${where}: the last frame draws exactly the next and prev links`);
       t.equal(badged(last, "head"), [after.nodes[0]?.id ?? "null"], `${where}: head badge`);
@@ -83,7 +82,7 @@ export default function test(t: VizTestKit) {
 
   // fixed cases
   const one = t.run(t.init(""), "add-front", { x: 5 });
-  t.equal(drawnLinks(one.frames.at(-1)!), ["5>null", "5>null\u200b"], "a one-node list points both ways at null");
+  t.equal(drawnLinks(one.frames.at(-1)!), ["5>null", "5>null-l"], "a one-node list points both ways at null");
   const cleared = t.run(t.init("9"), "remove-back");
   t.equal(drawnLinks(cleared.frames.at(-1)!), [], "an empty list draws no links");
   const back = t.run(t.init("1, 2, 3, 4, 5, 6, 7"), "remove-at", { i: 5 });
@@ -101,7 +100,7 @@ export default function test(t: VizTestKit) {
       const { values, i, ask } = q.data as { values: number[]; i: number; ask: string };
       // the node whose pointer changes, by position
       const pos = ask === "remove-prev" ? i + 1 : ask === "remove-next" ? i - 1 : ask === "add-next" ? i - 1 : i;
-      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.id.replace(ZW, "");
+      const label = q.frame?.graph?.nodes?.find((nd) => nd.id === q.answer)?.label;
       t.equal(label, String(values[pos]), `rewired ${ask} i=${i} on ${values}`);
     }
     for (const q of t.questions("after-ops", d, 40)) {

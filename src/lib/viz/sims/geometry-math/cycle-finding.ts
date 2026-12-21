@@ -72,18 +72,18 @@ function rhoNodes(values: number[], mu: number, lam: number): { id: string; x: n
 
 const round = (v: number) => Math.round(v * 10) / 10;
 
-function rhoEdges(values: number[], mu: number, lam: number): [string, string][] {
+function rhoEdges(values: number[], mu: number): [string, string][] {
   const out: [string, string][] = [];
   for (let i = 0; i + 1 < values.length; i++) out.push([String(values[i]), String(values[i + 1])]);
-  // the edge that closes the loop (a fixed point would be a loop on itself, which is not drawn)
-  if (lam > 1) out.push([String(values[values.length - 1]), String(values[mu])]);
+  // the edge that closes the loop; a fixed point (λ = 1) is an edge from the node to itself, drawn as a small loop
+  out.push([String(values[values.length - 1]), String(values[mu])]);
   return out;
 }
 
 /** A still picture of the rho, used by the view and by practice. */
 function rhoFrame(p: Params, note: string): VizFrame {
   const { values, mu, lam } = rho(p);
-  return { graph: { nodes: rhoNodes(values, mu, lam), edges: rhoEdges(values, mu, lam), directed: true, roles: { pivot: [String(p.x0)] }, badges: { [String(p.x0)]: "x0" } }, note };
+  return { graph: { nodes: rhoNodes(values, mu, lam), edges: rhoEdges(values, mu), directed: true, roles: { pivot: [String(p.x0)] }, badges: { [String(p.x0)]: "x0" } }, note };
 }
 
 function floydFrames(p: Params): { frames: VizFrame[]; mu: number; lam: number } {
@@ -91,7 +91,7 @@ function floydFrames(p: Params): { frames: VizFrame[]; mu: number; lam: number }
   const layout = rho(p);
   const { values } = layout;
   const nodes = rhoNodes(values, layout.mu, layout.lam);
-  const edges = rhoEdges(values, layout.mu, layout.lam);
+  const edges = rhoEdges(values, layout.mu);
   const f = (x: number) => step(p, x);
   const frames: VizFrame[] = [];
   const snap = (
@@ -206,7 +206,7 @@ function floydFrames(p: Params): { frames: VizFrame[]; mu: number; lam: number }
 function tableFrames(p: Params): VizFrame[] {
   const { values, mu, lam } = rho(p);
   const nodes = rhoNodes(values, mu, lam);
-  const edges = rhoEdges(values, mu, lam);
+  const edges = rhoEdges(values, mu);
   const frames: VizFrame[] = [];
   const snap = (i: number, note: string, line: number, extra: { hit?: boolean } = {}): VizFrame => {
     const seen = values.slice(0, i).map(String);
@@ -238,7 +238,7 @@ function tableFrames(p: Params): VizFrame[] {
 
 // ── input ──
 
-const base = numbersInput({ label: "A, B, C, M, x0", minLen: 5, maxLen: 5, min: 0, max: 99, randomLen: [5, 5], default: "1, 0, 3, 13, 5" });
+const base = numbersInput({ label: "A, B, C, M, x0", minLen: 5, maxLen: 5, min: 0, max: 99, default: "1, 0, 3, 13, 5" });
 
 const input: VizInput<number[]> = {
   ...base,

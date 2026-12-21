@@ -11,7 +11,8 @@ import type { VizTestKit } from "../../testkit.ts";
 
 type N = { id: string; value: number };
 type S = { impl: "array" | "linked"; items: N[]; cap: number; front: number };
-const ZW = /\u200b/g;
+/** What a drawn node shows: its label (ids of repeated values differ, labels repeat). */
+const shownAs = (f: VizFrame | undefined, id: string) => f?.graph?.nodes?.find((nd) => nd.id === id)?.label ?? id;
 const FULL: Record<string, string> = { frt: "front", bk: "back", f: "front", b: "back" };
 const names = (b?: string) => (b ? b.split(",").map((x) => FULL[x] ?? x) : []);
 
@@ -21,7 +22,7 @@ function chainFromFront(f: VizFrame): string[] {
   const next = new Map((g.edges ?? []).map(([a, b]) => [a, b] as const));
   const out: string[] = [];
   for (let at = front, k = 0; at !== undefined && k < 20; at = next.get(at), k++) {
-    out.push(at.replace(ZW, ""));
+    out.push(shownAs(f, at));
     if (at === "null") break;
   }
   return out;

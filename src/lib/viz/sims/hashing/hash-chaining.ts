@@ -46,6 +46,7 @@ function parseKey(text: string): { ok: true; key: Key } | { ok: false; error: st
   const t = text.trim().toLowerCase();
   if (/^\d{1,3}$/.test(t)) return { ok: true, key: String(Number(t)) };
   if (/^[a-z]{1,6}$/.test(t)) return { ok: true, key: t };
+  if (!t) return { ok: false, error: "Type a key first: a whole number from 0 to 999 or a word of 1 to 6 lowercase letters." };
   return { ok: false, error: `“${text.trim()}” can't be a key here: use a whole number from 0 to 999 or a word of 1 to 6 lowercase letters.` };
 }
 

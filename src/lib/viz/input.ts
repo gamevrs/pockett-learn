@@ -6,6 +6,12 @@ import type { Parsed, Rng, VizGraph, VizGraphNode, VizInput, VizPoint, VizPreset
  */
 
 const ok = <V>(value: V): Parsed<V> => ({ ok: true, value });
+
+/** Random's default length range: about [lo, hi], but always inside [minLen, maxLen] (so a 1- or 2-number input works). */
+function lengthRange(minLen: number, maxLen: number, lo: number, hi: number): [number, number] {
+  const a = Math.min(Math.max(minLen, lo), maxLen);
+  return [a, Math.max(a, Math.min(maxLen, hi))];
+}
 const fail = <V>(error: string): Parsed<V> => ({ ok: false, error });
 
 // ── numbers ──
@@ -22,7 +28,7 @@ export interface NumbersOptions {
   decimals?: boolean;
   /** Every value at most once (search trees, sets). Default false. */
   distinct?: boolean;
-  /** How many numbers Random makes. Defaults to [max(minLen, 5), min(maxLen, 9)]. */
+  /** How many numbers Random makes. Defaults to [5, 9], clamped into [minLen, maxLen]. */
   randomLen?: [number, number];
   default: string;
   presets?: VizPreset[];
@@ -34,13 +40,14 @@ export function numbersInput(o: NumbersOptions): VizInput<number[]> {
   const maxLen = o.maxLen ?? 16;
   const min = o.min ?? 0;
   const max = o.max ?? 99;
-  const [rLo, rHi] = o.randomLen ?? [Math.max(minLen, 5), Math.min(maxLen, 9)];
-  const kind = o.decimals ? "numbers" : "whole numbers";
-  const count = minLen === maxLen ? `${minLen}` : `${minLen} to ${maxLen}`;
+  const [rLo, rHi] = o.randomLen ?? lengthRange(minLen, maxLen, 5, 9);
+  const one = maxLen === 1;
+  const kind = o.decimals ? (one ? "number" : "numbers") : one ? "whole number" : "whole numbers";
+  const count = minLen === maxLen ? (one ? "One" : `${minLen}`) : `${minLen} to ${maxLen}`;
   return {
     kind: "numbers",
     label: o.label ?? "Numbers",
-    help: `${count} ${kind} from ${min} to ${max}${o.distinct ? ", no repeats" : ""}, separated by commas or spaces.`,
+    help: one ? `${count} ${kind} from ${min} to ${max}.` : `${count} ${kind} from ${min} to ${max}${o.distinct ? ", no repeats" : ""}, separated by commas or spaces.`,
     placeholder: "e.g. 5, 3, 8, 1",
     default: o.default,
     presets: o.presets ?? [],
@@ -78,7 +85,7 @@ export interface StringOptions {
   maxLen?: number;
   /** The characters allowed, e.g. "abc" or "ACGT". Default lowercase a–z. */
   alphabet?: string;
-  /** How long Random makes it. Defaults to [max(minLen, 5), min(maxLen, 10)]. */
+  /** How long Random makes it. Defaults to [5, 10], clamped into [minLen, maxLen]. */
   randomLen?: [number, number];
   default: string;
   presets?: VizPreset[];
@@ -89,7 +96,7 @@ export function stringInput(o: StringOptions): VizInput<string> {
   const minLen = o.minLen ?? 1;
   const maxLen = o.maxLen ?? 16;
   const alphabet = o.alphabet ?? "abcdefghijklmnopqrstuvwxyz";
-  const [rLo, rHi] = o.randomLen ?? [Math.max(minLen, 5), Math.min(maxLen, 10)];
+  const [rLo, rHi] = o.randomLen ?? lengthRange(minLen, maxLen, 5, 10);
   const shown = alphabet.length > 8 && alphabet === "abcdefghijklmnopqrstuvwxyz" ? "lowercase letters" : `the letters ${alphabet.split("").join(" ")}`;
   return {
     kind: "string",
@@ -250,7 +257,13 @@ export interface PointsOptions {
   label?: string;
   minPoints?: number;
   maxPoints?: number;
+  /** How many points Random makes. Defaults to [6, 10], clamped into [minPoints, maxPoints]. */
   randomPoints?: [number, number];
+  /**
+   * The closest two random points may be, in the units the graph is drawn in (x, and y scaled by the canvas's 0.62
+   * aspect), so their circles never overlap. Default 12; Random relaxes it only if the points can't otherwise fit.
+   */
+  spacing?: number;
   default: string;
   presets?: VizPreset[];
 }
@@ -259,7 +272,8 @@ export interface PointsOptions {
 export function pointsInput(o: PointsOptions): VizInput<VizPoint[]> {
   const minPoints = o.minPoints ?? 1;
   const maxPoints = o.maxPoints ?? 16;
-  const [rLo, rHi] = o.randomPoints ?? [Math.max(minPoints, 6), Math.min(maxPoints, 10)];
+  const [rLo, rHi] = o.randomPoints ?? lengthRange(minPoints, maxPoints, 6, 10);
+  const spacing = o.spacing ?? 12;
   return {
     kind: "points",
     label: o.label ?? "Points",
@@ -270,15 +284,16 @@ export function pointsInput(o: PointsOptions): VizInput<VizPoint[]> {
     presets: o.presets ?? [],
     random(rng: Rng) {
       const n = rng.int(rLo, rHi);
-      const seen = new Set<string>();
-      const out: string[] = [];
-      while (out.length < n) {
-        const p = `${rng.int(5, 95)} ${rng.int(5, 95)}`;
-        if (seen.has(p)) continue;
-        seen.add(p);
-        out.push(p);
+      const pts: { x: number; y: number }[] = [];
+      let gap = spacing;
+      for (let tries = 0; pts.length < n; tries++) {
+        if (tries > 0 && tries % 400 === 0) gap *= 0.85; // crowded: relax the spacing a little rather than loop forever
+        const x = rng.int(6, 94);
+        const y = rng.int(6, 94);
+        if (pts.some((p) => (p.x === x && p.y === y) || Math.hypot(p.x - x, (p.y - y) * 0.62) < gap)) continue;
+        pts.push({ x, y });
       }
-      return out.join(", ");
+      return pts.map((p) => `${p.x} ${p.y}`).join(", ");
     },
     parse(text: string) {
       const pairs = text.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);

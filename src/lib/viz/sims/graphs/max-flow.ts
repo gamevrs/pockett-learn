@@ -1,4 +1,4 @@
-import type { Roles } from "../../../../learn/widgets/iv/model.ts";
+import type { GraphEdge, Roles } from "../../../../learn/widgets/iv/model.ts";
 import { formatGraph, graphInput, layoutNodes } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizGraph, type VizInput, type VizQuestion } from "../../types.ts";
 
@@ -86,11 +86,8 @@ export function edmondsKarp(g: VizGraph, s: string, t: string) {
   }
 }
 
-/**
- * Edge labels read flow/capacity. The iv-trace edge type says number, but the renderer prints whatever value it gets,
- * so a "2/5" string draws as the label. (Reported to the lead: the weight slot could be typed number | string.)
- */
-const label = (f: number, c: number) => `${f}/${c}` as unknown as number;
+/** Edge labels read flow/capacity, e.g. "2/5". */
+const label = (f: number, c: number) => `${f}/${c}`;
 
 const pathText = (nodes: string[]) => nodes.join(" → ");
 
@@ -99,7 +96,7 @@ function flowFrames(g: VizGraph, s: string, t: string): { frames: VizFrame[]; va
   const frames: VizFrame[] = [];
   let value = 0;
   let round = 0;
-  const edges = () => g.edges.map(([a, b, c], i) => [a, b, label(flow[i], c ?? 1)] as [string, string, number]);
+  const edges = () => g.edges.map(([a, b, c], i) => [a, b, label(flow[i], c ?? 1)] as GraphEdge);
   const snap = (note: string, line: number, marks: { active?: string[]; done?: string[]; roles?: Roles<string>; lit?: [string, string][]; queue?: string[] } = {}): VizFrame => ({
     graph: { nodes: g.nodes, edges: edges(), directed: true, active: marks.active ?? [], done: marks.done ?? [], roles: marks.roles ?? { pivot: [s], found: [t] }, activeEdges: marks.lit ?? [] },
     stacks: [{ label: "Queue", kind: "queue", items: marks.queue ?? [] }],
@@ -217,7 +214,7 @@ const defaultSink = (s: State) => {
 };
 
 const graphFrame = (g: VizGraph, note: string, flow?: number[]): VizFrame => ({
-  graph: { nodes: g.nodes, edges: flow ? g.edges.map(([a, b, c], i) => [a, b, label(flow[i], c ?? 1)] as [string, string, number]) : g.edges, directed: true, roles: { pivot: ["S"], found: ["T"] } },
+  graph: { nodes: g.nodes, edges: flow ? g.edges.map(([a, b, c], i) => [a, b, label(flow[i], c ?? 1)] as GraphEdge) : g.edges, directed: true, roles: { pivot: ["S"], found: ["T"] } },
   note,
 });
 
@@ -244,7 +241,7 @@ export default defineSim<State, VizGraph>({
   ],
   input,
   init: (graph) => ({ graph }),
-  view: (s) => ({ graph: { nodes: s.graph.nodes, edges: s.graph.edges.map(([a, b, c]) => [a, b, label(0, c ?? 1)] as [string, string, number]), directed: true, roles: { pivot: [defaultSource(s)], found: [defaultSink(s)] } }, note: `${s.graph.nodes.length} nodes, ${s.graph.edges.length} pipes, each labelled flow/capacity. Pick a source and a sink.` }),
+  view: (s) => ({ graph: { nodes: s.graph.nodes, edges: s.graph.edges.map(([a, b, c]) => [a, b, label(0, c ?? 1)] as GraphEdge), directed: true, roles: { pivot: [defaultSource(s)], found: [defaultSink(s)] } }, note: `${s.graph.nodes.length} nodes, ${s.graph.edges.length} pipes, each labelled flow/capacity. Pick a source and a sink.` }),
   snapshot: (s) => formatGraph(s.graph),
   ops: [
     {

@@ -441,26 +441,21 @@ export default defineSim<State, VizPoint[]>({
     { label: "Nearest neighbour", value: "O(n²)", note: "No guarantee on how long the tour is." },
     { label: "2-opt pass", value: "O(n²) per pass", note: "Repeats until no swap of two edges helps." },
   ],
-  input: {
-    ...pointsInput({
-      label: "Cities",
-      minPoints: 1,
-      maxPoints: MAX_CITIES,
-      randomPoints: [5, 7],
-      default: "15 20, 50 10, 85 25, 80 70, 45 90, 15 65, 50 50",
-      presets: [
-        { label: "Seven cities", text: "15 20, 50 10, 85 25, 80 70, 45 90, 15 65, 50 50" },
-        { label: "Eight cities (largest)", text: "10 50, 25 15, 50 8, 75 15, 90 50, 75 85, 50 92, 25 85" },
-        { label: "Nearest neighbour goes wrong", text: "10 50, 30 50, 50 50, 70 50, 90 50, 50 90" },
-        { label: "Two cities", text: "20 30, 80 70" },
-        { label: "One city", text: "50 50" },
-      ],
-    }),
-    random: (rng: Rng) =>
-      spreadCities(rng, rng.int(5, 7))
-        .map((p) => `${p.x} ${p.y}`)
-        .join(", "),
-  },
+  input: pointsInput({
+    label: "Cities",
+    minPoints: 1,
+    maxPoints: MAX_CITIES,
+    randomPoints: [5, 7],
+    spacing: 16,
+    default: "15 20, 50 10, 85 25, 80 70, 45 90, 15 65, 50 50",
+    presets: [
+      { label: "Seven cities", text: "15 20, 50 10, 85 25, 80 70, 45 90, 15 65, 50 50" },
+      { label: "Eight cities (largest)", text: "10 50, 25 15, 50 8, 75 15, 90 50, 75 85, 50 92, 25 85" },
+      { label: "Nearest neighbour goes wrong", text: "10 50, 30 50, 50 50, 70 50, 90 50, 50 90" },
+      { label: "Two cities", text: "20 30, 80 70" },
+      { label: "One city", text: "50 50" },
+    ],
+  }),
   init: (points) => ({ points }),
   view: (s) => ({
     graph: { nodes: nodesOf(s.points), edges: [], directed: false, roles: { pivot: [s.points[0].id] } },

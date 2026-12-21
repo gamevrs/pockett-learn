@@ -5,7 +5,7 @@ import { resolveFrames } from "@/learn/widgets/iv/model";
 import type { VizFrame } from "@/lib/viz/types";
 
 /**
- * A small static picture of a sim's first frame for the hub cards: bars, a row of cells, a tree or a graph, drawn as
+ * A small static picture of a sim's first frame for the hub cards: bars, a row of cells, a tree, a graph or a table, drawn as
  * plain SVG with theme colours. No client JavaScript (rendered on the server). Falls back to an icon.
  */
 export function VizThumb({ frame }: { frame: VizFrame }) {
@@ -72,6 +72,36 @@ export function VizThumb({ frame }: { frame: VizFrame }) {
         {Array.from({ length: n }, (_, i) => (
           <rect key={i} x={4 + i * (cw + 3)} y={H / 2 - cw / 2} width={cw} height={cw} rx={3} fill="var(--surface)" stroke="var(--line-strong)" strokeWidth={1.2} />
         ))}
+      </svg>
+    );
+  }
+  if (f.grid && f.grid.length) {
+    // a table (DP grids, string alignments): up to 4 rows by 10 columns of cells, marked cells in the accent
+    const rows = Math.min(4, f.grid.length);
+    const cols = Math.min(10, Math.max(...f.grid.slice(0, rows).map((r) => r.length)));
+    const cell = Math.min((W - 8 - (cols - 1) * 2) / cols, (H - 8 - (rows - 1) * 2) / rows, 11);
+    const x0 = (W - (cols * cell + (cols - 1) * 2)) / 2;
+    const y0 = (H - (rows * cell + (rows - 1) * 2)) / 2;
+    const marked = new Set((f.cells ?? []).filter((c) => c.role || c.tone === "active" || c.tone === "path").map((c) => `${c.r},${c.c}`));
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} className={box} aria-hidden>
+        {Array.from({ length: rows }, (_, r) =>
+          Array.from({ length: cols }, (_, c) =>
+            c < (f.grid![r]?.length ?? 0) ? (
+              <rect
+                key={`${r}-${c}`}
+                x={x0 + c * (cell + 2)}
+                y={y0 + r * (cell + 2)}
+                width={cell}
+                height={cell}
+                rx={2}
+                fill={marked.has(`${r},${c}`) ? "color-mix(in srgb, var(--brand) 28%, var(--surface))" : "var(--surface)"}
+                stroke={marked.has(`${r},${c}`) ? "var(--brand)" : "var(--line-strong)"}
+                strokeWidth={1}
+              />
+            ) : null,
+          ),
+        )}
       </svg>
     );
   }

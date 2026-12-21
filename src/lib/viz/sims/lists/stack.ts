@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, type LNode } from "./singly-linked-list.ts";
+import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, type LNode } from "./_linked.ts";
 
 /**
  * Stack (last in, first out), built two ways. Array: items fill cells from index 0 and `top` is size - 1; a push

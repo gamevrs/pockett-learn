@@ -69,7 +69,7 @@ export default function test(t: VizTestKit) {
     const n = pts.length;
     const opt = optimum(pts);
     const byId = new Map(pts.map((p) => [p.id, p]));
-    const shown = (f: { vars?: Record<string, unknown> }) =>
+    const shown = (f: { vars?: Record<string, unknown> | null }) =>
       String(f.vars?.tour ?? "")
         .split(" ")
         .filter(Boolean)

@@ -220,7 +220,7 @@ export default defineSim<State, TextPattern>({
   category: "strings",
   summary: "Compare from the pattern's right end and skip ahead using the last-occurrence table.",
   intro:
-    "The pattern sits under the text and is compared **right to left**. When a letter fails, the bad-character rule looks up the text letter in the last-occurrence table and slides the pattern so its last copy of that letter sits under it, or past it entirely if the pattern lacks it. That is how Boyer-Moore can skip most of the text.\n\nTurn on **Good suffix** to add the second rule: the matched end of the pattern must land on another copy of itself. The larger of the two shifts wins. Filled pairs match, dark pairs don't, outlined letters already matched.",
+    "The pattern sits under the text and is compared **right to left**. When a letter fails, the bad-character rule looks up the text letter in the last-occurrence table and slides the pattern so its last copy of that letter sits under it, or past it entirely if the pattern lacks it. That is how Boyer-Moore can skip most of the text.\n\nTurn on **Good suffix** to add the second rule: the matched end of the pattern must land on another copy of itself. The larger of the two shifts wins. Green pairs match, red dashed pairs don't, and lightly tinted letters already matched.",
   kind: "algorithm",
   keywords: ["boyer moore", "bad character", "good suffix", "last occurrence", "pattern matching", "skip"],
   complexity: [

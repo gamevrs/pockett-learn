@@ -4,7 +4,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from "react";
 import { Code2, RotateCcw } from "lucide-react";
 import { InlineProse } from "@/components/ui/Prose";
 import { Tabs, panelDomId, tabDomId } from "@/components/ui/Tabs";
-import { Caption, CodePane } from "@/learn/widgets/dsa/ui";
+import { Caption } from "@/learn/widgets/dsa/ui";
 import { FrameAside, FrameCanvas } from "@/learn/widgets/iv/FrameView";
 import { resolveFrames, type ResolvedFrame } from "@/learn/widgets/iv/model";
 import type { VizLabState } from "@/lib/viz/goals";
@@ -15,6 +15,7 @@ import { InputEditor } from "./InputEditor";
 import { OpsPanel, type FieldValues } from "./OpsPanel";
 import { PracticePanel } from "./PracticePanel";
 import { Transport } from "./Transport";
+import { VizCode } from "./VizCode";
 
 /** Milliseconds per frame at 1×. */
 const BASE_MS = 900;
@@ -142,14 +143,16 @@ export function VizPlayer({
     setPlaying(on && last > 0);
   };
 
-  // Space plays/pauses, ← → step, when the player has focus (or nothing else does) and no field is being typed in
+  // Space plays/pauses, ← → step, when the player (or the page around it) has focus and no field is being typed in
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (tab !== "explore" || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       if (e.key !== " " && e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
       const t = e.target as HTMLElement | null;
       const inside = t && rootRef.current?.contains(t);
-      if (!inside && t && t !== document.body) return;
+      // focus on the page around the player (body, or <main> after a click on the canvas) counts as the player's
+      const around = t && rootRef.current && t.contains(rootRef.current);
+      if (t && !inside && !around) return;
       if (t?.closest("input, textarea, select, [contenteditable='true'], [role='slider'], [role='radiogroup'], [role='tablist']")) return;
       if (e.key === " " && t?.closest("button, a")) return;
       e.preventDefault();
@@ -256,7 +259,7 @@ export function VizPlayer({
         <span className="text-xs text-ink-3">{codeOpen ? "Hide" : "Show"}</span>
       </button>
       <div className={`${codeOpen ? "mt-2 block" : "hidden"} ${lesson ? "" : "lg:mt-0 lg:block"}`}>
-        <CodePane code={listing.join("\n")} highlight={run && frame.line ? [frame.line - 1] : []} language={frame.lang ?? sim.lang ?? "text"} />
+        <VizCode code={listing} line={run ? frame.line : undefined} lang={frame.lang ?? sim.lang ?? "text"} />
       </div>
     </section>
   );

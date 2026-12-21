@@ -1,5 +1,6 @@
 import { numbersInput } from "../../input.ts";
 import { defineSim, type VizFrame, type VizOption, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues } from "./_sort-kit.ts";
 
 /**
  * Shell sort on bars: insertion sort over values `gap` apart, for a shrinking sequence of gaps ending at 1. Big gaps
@@ -31,10 +32,6 @@ const SCHEME_RULE: Record<Scheme, string> = {
   hibbard: "1, 3, 7, 15, ... (2^k - 1), every term below n",
 };
 
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
-
 /** The gaps for n values, largest first. Fewer than 2 values need none. */
 export function gapSequence(scheme: Scheme, n: number): number[] {
   if (n < 2) return [];
@@ -45,19 +42,6 @@ export function gapSequence(scheme: Scheme, n: number): number[] {
   }
   for (let g = 1; g < n; g = scheme === "knuth" ? 3 * g + 1 : 2 * g + 1) out.unshift(g);
   return out;
-}
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
 }
 
 /** The plain algorithm, no frames: the array after each gap pass, and the counters (shifts per pass too). */

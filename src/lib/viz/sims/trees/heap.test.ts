@@ -53,6 +53,11 @@ function pop(a0: number[], o: Order) {
 const sorted = (a: number[]) => a.slice().sort((x, y) => x - y);
 
 export default function test(t: VizTestKit) {
+  // Build with an empty list makes an empty heap (an empty text param is a value, not "use the default")
+  {
+    const out = t.run(t.init("5, 3, 8"), "build", { list: "" });
+    t.equal((out.state as { a: number[] }).a, [], "build from an empty list gives an empty heap");
+  }
   for (const seed of t.seeds(140)) {
     const rng = t.rng(seed);
     const text = t.sim.input.random(rng);

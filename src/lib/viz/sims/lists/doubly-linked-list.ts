@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, NULL_L, chainGraph, dllLinks, floatSpot, freshId, makeNodes, values, type LNode } from "./singly-linked-list.ts";
+import { MAX_NODES, NULL_ID, NULL_L, chainGraph, dllLinks, floatSpot, freshId, makeNodes, values, type LNode } from "./_linked.ts";
 
 /**
  * Doubly linked list: every node has `next` and `prev`, and the list keeps both `head` and `tail`. Both ends are O(1)

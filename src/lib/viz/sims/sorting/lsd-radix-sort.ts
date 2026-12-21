@@ -1,5 +1,6 @@
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues } from "./_sort-kit.ts";
 
 /**
  * LSD radix sort, base 10, on bars. One pass per digit of the largest value, ones digit first. A pass deals the
@@ -19,24 +20,8 @@ const CODE = [
 ];
 
 const PLACE = ["ones", "tens", "hundreds"];
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : word.endsWith("s") ? "es" : "s"}`;
 const digit = (x: number, pass: number) => Math.floor(x / 10 ** (pass - 1)) % 10;
 const digitsOf = (x: number) => String(x).length;
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
-}
 
 /** The plain algorithm, no frames: the buckets of each pass and the array after it. */
 export function radixTrace(input: number[]) {

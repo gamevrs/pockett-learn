@@ -102,15 +102,15 @@ export default function test(t: VizTestKit) {
       t.equal(ref.found, pos, `reference BM (good suffix ${useGood}) finds every match in ${text}`);
       t.equal(out.result, resultLine(pos, ref.comparisons, ref.shifts.length), `result for ${text} (good suffix ${useGood})`);
       // no frame claims a match that isn't one, and the last frame marks exactly the matches
-      const lit = (out.frames.at(-1)!.cells ?? []).filter((c) => c.r === 0 && c.tone === "active").map((c) => c.c - 1);
+      const lit = (out.frames.at(-1)!.cells ?? []).filter((c) => c.r === 0 && c.role === "found").map((c) => c.c - 1);
       t.equal(lit.sort((a, b) => a - b), pos, `found marks for ${text}`);
       const cmp = compareFrames(out.frames);
       t.equal(cmp.length, ref.comparisons, `one frame per comparison for ${text} (good suffix ${useGood})`);
       for (const f of cmp) {
         const s = f.vars?.s as number;
         const j = f.vars?.j as number;
-        const tone = f.cells?.find((c) => c.r === 2 && c.c === s + j + 1)?.tone;
-        t.check(f.grid?.[1][s + j + 1] === T[s + j] && f.grid?.[2][s + j + 1] === P[j] && tone === (T[s + j] === P[j] ? "active" : "wall"), `compare frame for ${text} at s=${s} j=${j}`);
+        const tone = f.cells?.find((c) => c.r === 2 && c.c === s + j + 1)?.role;
+        t.check(f.grid?.[1][s + j + 1] === T[s + j] && f.grid?.[2][s + j + 1] === P[j] && tone === (T[s + j] === P[j] ? "found" : "removed"), `compare frame for ${text} at s=${s} j=${j}`);
       }
       // shifts only go forwards
       const ss = cmp.map((f) => f.vars?.s as number);

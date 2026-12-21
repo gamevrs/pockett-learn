@@ -99,8 +99,8 @@ export default function test(t: VizTestKit) {
     for (const fr of sFrames) {
       const i = fr.vars?.i as number;
       const q = fr.vars?.q as number;
-      const shown = fr.cells?.find((c) => c.r === 2 && c.c === i + 1)?.tone;
-      t.check(fr.grid?.[1][i + 1] === T[i] && fr.grid?.[2][i + 1] === P[q] && shown === (T[i] === P[q] ? "active" : "wall"), `search frame for ${text} shows text[${i}] over pat[${q}] with the right tone`);
+      const shown = fr.cells?.find((c) => c.r === 2 && c.c === i + 1)?.role;
+      t.check(fr.grid?.[1][i + 1] === T[i] && fr.grid?.[2][i + 1] === P[q] && shown === (T[i] === P[q] ? "found" : "removed"), `search frame for ${text} shows text[${i}] over pat[${q}] with the right tone`);
     }
     // the text index never goes back
     const is = search.frames.map((fr) => fr.vars?.i).filter((v): v is number => typeof v === "number");

@@ -64,8 +64,8 @@ export default function test(t: VizTestKit) {
     for (const f of out.frames.filter((f) => f.line === 4)) {
       const i = f.vars!.i as number;
       const z = f.vars!.z as number;
-      const tone = f.cells?.find((c) => c.r === 1 && c.c === i + z + 1)?.tone;
-      t.check(tone === (st.s[z] === st.s[i + z] ? "active" : "wall"), `compare frame tone at i=${i} z=${z} for ${st.s}`);
+      const tone = f.cells?.find((c) => c.r === 1 && c.c === i + z + 1)?.role;
+      t.check(tone === (st.s[z] === st.s[i + z] ? "found" : "removed"), `compare frame tone at i=${i} z=${z} for ${st.s}`);
     }
     if (st.pattern && st.text) {
       paired++;

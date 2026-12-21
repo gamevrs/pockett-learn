@@ -201,7 +201,7 @@ export default defineSim<State, TextPattern>({
   category: "strings",
   summary: "Build the failure table, then search without ever moving backwards in the text.",
   intro:
-    "**Build table** works out fail[i]: how many letters at the end of pat[0..i] are also its start (its longest border). The pattern is matched against a copy of its own prefix, and a mismatch falls back to a shorter border instead of starting over.\n\n**Search** reads each text letter once. On a mismatch after q matched letters, fail[q - 1] says how many of them still match, so the pattern slides forward and the text index never goes back. Filled pairs match, dark pairs don't, outlined letters are already matched.",
+    "**Build table** works out fail[i]: how many letters at the end of pat[0..i] are also its start (its longest border). The pattern is matched against a copy of its own prefix, and a mismatch falls back to a shorter border instead of starting over.\n\n**Search** reads each text letter once. On a mismatch after q matched letters, fail[q - 1] says how many of them still match, so the pattern slides forward and the text index never goes back. Green pairs match, red dashed pairs don't, and lightly tinted letters are already matched.",
   kind: "algorithm",
   keywords: ["knuth morris pratt", "prefix function", "failure function", "lps", "border", "pattern matching"],
   complexity: [

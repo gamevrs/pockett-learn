@@ -264,39 +264,32 @@ export default defineSim<State, VizPoint[]>({
       note: "One cross product, exact on whole numbers.",
     },
   ],
-  input: {
-    ...pointsInput({
-      minPoints: 1,
-      maxPoints: 16,
-      randomPoints: [6, 12],
-      default: "15 20, 40 10, 70 15, 85 40, 60 45, 45 35, 30 55, 75 80, 50 90, 20 75, 55 65",
-      presets: [
-        {
-          label: "Scattered",
-          text: "15 20, 40 10, 70 15, 85 40, 60 45, 45 35, 30 55, 75 80, 50 90, 20 75, 55 65",
-        },
-        {
-          label: "Square with inside points",
-          text: "10 10, 90 10, 90 90, 10 90, 50 50, 30 40, 65 70",
-        },
-        {
-          label: "Points on the edges",
-          text: "10 10, 50 10, 90 10, 90 50, 90 90, 50 90, 10 90, 10 50",
-        },
-        { label: "All on one line", text: "10 20, 30 35, 50 50, 70 65, 90 80" },
-        {
-          label: "Circle (all corners)",
-          text: "50 10, 78 22, 90 50, 78 78, 50 90, 22 78, 10 50, 22 22",
-        },
-        { label: "One point", text: "50 50" },
-      ],
-    }),
-    // spread out, so random points never sit on top of each other on screen
-    random: (rng: Rng) =>
-      spreadPoints(rng, rng.int(6, 12))
-        .map((p) => `${p.x} ${p.y}`)
-        .join(", "),
-  },
+  input: pointsInput({
+    minPoints: 1,
+    maxPoints: 16,
+    randomPoints: [6, 12],
+    default: "15 20, 40 10, 70 15, 85 40, 60 45, 45 35, 30 55, 75 80, 50 90, 20 75, 55 65",
+    presets: [
+      {
+        label: "Scattered",
+        text: "15 20, 40 10, 70 15, 85 40, 60 45, 45 35, 30 55, 75 80, 50 90, 20 75, 55 65",
+      },
+      {
+        label: "Square with inside points",
+        text: "10 10, 90 10, 90 90, 10 90, 50 50, 30 40, 65 70",
+      },
+      {
+        label: "Points on the edges",
+        text: "10 10, 50 10, 90 10, 90 50, 90 90, 50 90, 10 90, 10 50",
+      },
+      { label: "All on one line", text: "10 20, 30 35, 50 50, 70 65, 90 80" },
+      {
+        label: "Circle (all corners)",
+        text: "50 10, 78 22, 90 50, 78 78, 50 90, 22 78, 10 50, 22 22",
+      },
+      { label: "One point", text: "50 50" },
+    ],
+  }),
   init: (points) => ({ points }),
   view: (s) => pointsFrame(s.points, `${s.points.length} point${s.points.length === 1 ? "" : "s"}. Run a hull method to wrap them.`),
   snapshot: (s) => ids(monotoneHull(s.points)),

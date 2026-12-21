@@ -1,5 +1,6 @@
 import { numbersInput } from "../../input.ts";
 import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
+import { list, plural, range, tagValues } from "./_sort-kit.ts";
 
 /**
  * Top-down merge sort on bars. Each call splits its range in half (the shaded window), sorts both halves, then merges
@@ -21,24 +22,8 @@ const CODE = [
   "  copy temp back into a[lo..hi]",
 ];
 
-const range = (from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, i) => from + i);
-const list = (a: (number | string)[]) => a.join(", ");
-const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 /** A range for notes: "3..5", or "index 4" when it is one cell. */
 const span = (lo: number, hi: number) => (lo === hi ? `index ${lo}` : `${lo}..${hi}`);
-
-/** Copies of a repeated value get letters in input order (5a, 5b); values that appear once keep their plain number. */
-function tagValues(values: number[]): string[] {
-  const total = new Map<number, number>();
-  for (const v of values) total.set(v, (total.get(v) ?? 0) + 1);
-  const seen = new Map<number, number>();
-  return values.map((v) => {
-    if ((total.get(v) ?? 0) < 2) return String(v);
-    const k = seen.get(v) ?? 0;
-    seen.set(v, k + 1);
-    return `${v}${String.fromCharCode(97 + k)}`;
-  });
-}
 
 /** Comparisons needed to merge two sorted lists: one per value moved while both still have values. */
 export function mergeCount(left: number[], right: number[]): number {
