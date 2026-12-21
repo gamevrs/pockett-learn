@@ -11,6 +11,24 @@
 export type Cell = number | string | null;
 export type CellTone = "active" | "done" | "path" | "wall";
 
+/**
+ * Colour roles (the Visual Lab's vocabulary, usable in any trace). A cell or node in several roles takes the first one
+ * in this order. found: the answer or a match. removed: about to be deleted. swap: just moved or written. compare: being
+ * looked at or compared right now. pivot: the reference item (pivot, key being placed, current minimum, successor).
+ * sorted: in its final place or settled.
+ */
+export const ROLES = ["found", "removed", "swap", "compare", "pivot", "sorted"] as const;
+export type Role = (typeof ROLES)[number];
+/** Which items take a role: array indexes (array) or node ids (tree, graph). */
+export type Roles<K extends number | string> = Partial<Record<Role, K[]>>;
+
+/** The first role (in ROLES order) that lists `key`, if any. */
+export function roleOf<K extends number | string>(roles: Roles<K> | undefined, key: K): Role | undefined {
+  if (!roles) return undefined;
+  for (const r of ROLES) if (roles[r]?.includes(key)) return r;
+  return undefined;
+}
+
 export interface TreeNode {
   id: string;
   label: string;
@@ -24,6 +42,10 @@ export interface TraceTree {
   nodes?: TreeNode[];
   active?: string[];
   done?: string[];
+  /** Colour roles by node id (see ROLES). Per frame. */
+  roles?: Roles<string>;
+  /** A short tag drawn under a node, e.g. { "7": "h=2" }. Per frame. */
+  badges?: Record<string, string>;
 }
 
 export interface TraceGraph {
@@ -35,6 +57,10 @@ export interface TraceGraph {
   active?: string[];
   done?: string[];
   activeEdges?: [string, string][];
+  /** Colour roles by node id (see ROLES). Per frame. */
+  roles?: Roles<string>;
+  /** A short tag drawn under a node, e.g. { "C": "d=2" }. Per frame. */
+  badges?: Record<string, string>;
 }
 
 export interface TraceStack {
@@ -61,6 +87,10 @@ export const TRACE_LANGS: readonly TraceLang[] = ["python", "javascript", "sql",
 
 export interface TraceFrame {
   array?: Cell[];
+  /** Draw `array` as bars whose heights are the values (numbers; other cells draw as empty slots). Carries over like `array`. */
+  bars?: boolean;
+  /** Colour roles by array index, e.g. { compare: [2, 3], sorted: [7] } (see ROLES). Per frame. */
+  roles?: Roles<number>;
   /** Labelled arrows under array cells: { lo: 0, hi: 7 }. */
   pointers?: Record<string, number>;
   highlight?: number[];
@@ -120,6 +150,7 @@ export function resolveFrames(frames: TraceFrame[]): ResolvedFrame[] {
     const r: ResolvedFrame = rest;
     if (prev) {
       if (r.array === undefined) r.array = prev.array;
+      if (r.bars === undefined && prev.bars !== undefined) r.bars = prev.bars;
       if (r.grid === undefined) r.grid = prev.grid;
       if (r.stacks === undefined) r.stacks = prev.stacks;
       if (r.vars === undefined) r.vars = prev.vars;
@@ -177,6 +208,12 @@ export function traceProblems(props: unknown): string[] {
     for (const key of ["highlight", "done"] as const) {
       for (const idx of f[key] ?? []) if (!Number.isInteger(idx) || idx < 0 || idx >= n) problems.push(`${at}: ${key} index ${idx} is outside the array`);
     }
+    for (const [role, idxs] of Object.entries(f.roles ?? {})) {
+      if (!(ROLES as readonly string[]).includes(role)) problems.push(`${at}: unknown role "${role}" (known: ${ROLES.join(", ")})`);
+      if (!f.array) problems.push(`${at}: roles without an array`);
+      else for (const idx of idxs ?? []) if (!Number.isInteger(idx) || idx < 0 || idx >= n) problems.push(`${at}: role ${role} index ${idx} is outside the array`);
+    }
+    if (f.bars && f.array && !f.array.some((v) => typeof v === "number")) problems.push(`${at}: bars need numbers in the array`);
     if (f.range && (!f.array || f.range[0] < 0 || f.range[1] >= n || f.range[0] > f.range[1])) problems.push(`${at}: range [${f.range}] is not a window of the array`);
     if (f.grid && !f.grid.every((row) => Array.isArray(row))) problems.push(`${at}: grid must be a list of rows`);
     for (const c of f.cells ?? []) {
@@ -188,12 +225,14 @@ export function traceProblems(props: unknown): string[] {
       if (ids.size !== f.tree.nodes.length) problems.push(`${at}: tree node ids must be unique`);
       for (const t of f.tree.nodes) if (t.parent !== undefined && !ids.has(t.parent)) problems.push(`${at}: tree node "${t.id}" has unknown parent "${t.parent}"`);
       for (const id of [...(f.tree.active ?? []), ...(f.tree.done ?? [])]) if (!ids.has(id)) problems.push(`${at}: tree marks unknown node "${id}"`);
+      problems.push(...markProblems(at, "tree", ids, f.tree.roles, f.tree.badges));
     }
     if (f.graph) {
       const ids = new Set(f.graph.nodes.map((g) => g.id));
       for (const g of f.graph.nodes) if (!(g.x >= 0 && g.x <= 100 && g.y >= 0 && g.y <= 100)) problems.push(`${at}: graph node "${g.id}" must have x and y in 0–100`);
       for (const [a, b] of [...f.graph.edges, ...(f.graph.activeEdges ?? [])]) if (!ids.has(a) || !ids.has(b)) problems.push(`${at}: graph edge ${a}-${b} uses an unknown node`);
       for (const id of [...(f.graph.active ?? []), ...(f.graph.done ?? [])]) if (!ids.has(id)) problems.push(`${at}: graph marks unknown node "${id}"`);
+      problems.push(...markProblems(at, "graph", ids, f.graph.roles, f.graph.badges));
     }
     if (f.line !== undefined && (!f.code || f.line < 1 || f.line > f.code.length)) problems.push(`${at}: line ${f.line} is not a line of the code`);
     if (f.pick) {
@@ -207,6 +246,20 @@ export function traceProblems(props: unknown): string[] {
     }
   });
   return problems;
+}
+
+/** Problems with the roles and badges of a tree or graph: known roles, known node ids. */
+function markProblems(at: string, what: string, ids: Set<string>, roles?: Roles<string>, badges?: Record<string, string>): string[] {
+  const out: string[] = [];
+  for (const [role, list] of Object.entries(roles ?? {})) {
+    if (!(ROLES as readonly string[]).includes(role)) out.push(`${at}: unknown ${what} role "${role}" (known: ${ROLES.join(", ")})`);
+    for (const id of list ?? []) if (!ids.has(id)) out.push(`${at}: ${what} role ${role} marks unknown node "${id}"`);
+  }
+  for (const [id, text] of Object.entries(badges ?? {})) {
+    if (!ids.has(id)) out.push(`${at}: ${what} badge on unknown node "${id}"`);
+    if (typeof text !== "string" || text.length > 8) out.push(`${at}: ${what} badge on "${id}" must be a string of at most 8 characters`);
+  }
+  return out;
 }
 
 /** Goal check: { seenAll: true } stepped to the last frame; { picked: true } every pick answered; { frame: N } reached frame N (1-based). */

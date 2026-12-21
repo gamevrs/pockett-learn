@@ -1,0 +1,223 @@
+// Tests the Visual Lab's simulators (src/lib/viz/sims). For every sim: the generic contract (inputs, frames, determinism,
+// practice questions), then the sim's own <slug>.test.ts, which checks invariants on random inputs against independent code.
+//   node scripts/test-viz.mjs            all sims
+//   node scripts/test-viz.mjs bst        one sim (or several: bst bfs)
+// Plain TypeScript loaded through Node's type stripping plus the repo's resolve hook (scripts/ts-alias-hooks.mjs).
+process.env.NODE_NO_WARNINGS = "1";
+import { register } from "node:module";
+import { existsSync } from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+register(pathToFileURL(path.join(HERE, "ts-alias-hooks.mjs")).href);
+const SRC = path.join(HERE, "..", "src");
+const load = (p) => import(pathToFileURL(path.join(SRC, p)).href);
+
+// the generated registry must match the files on disk
+const gen = spawnSync(process.execPath, [path.join(HERE, "gen-viz-index.mjs"), "--check"], { encoding: "utf8" });
+if (gen.status !== 0) {
+  console.error(gen.stderr || gen.stdout);
+  process.exit(1);
+}
+
+const { SIMS, SIM_FILES } = await load("lib/viz/sims/index.gen.ts");
+const { VIZ_CATEGORY_IDS } = await load("lib/viz/categories.ts");
+const { runOp, initFromText, paramOptions, paramDefault, codeKey } = await load("lib/viz/run.ts");
+const { createRng } = await load("lib/viz/rng.ts");
+const { questionProblems, checkPractice, normalizeText } = await load("lib/viz/practice.ts");
+const { checkVizLab, stableJson } = await load("lib/viz/goals.ts");
+const { numbersInput, graphInput, pointsInput } = await load("lib/viz/input.ts");
+const { traceProblems } = await load("learn/widgets/iv/model.ts");
+
+const only = process.argv.slice(2);
+const failures = [];
+let checks = 0;
+const fail = (where, msg) => failures.push(`${where}: ${msg}`);
+const check = (where, cond, msg) => {
+  checks++;
+  if (!cond) fail(where, msg);
+};
+const seeds = (n) => Array.from({ length: n }, (_, i) => i + 1);
+
+// ── the shared helpers ──
+if (!only.length) {
+  const W = "helpers";
+  const nums = numbersInput({ minLen: 2, maxLen: 4, min: 0, max: 9, distinct: true, default: "1, 2" });
+  check(W, nums.parse("3, 1 2").ok, "numbers: commas and spaces both separate");
+  check(W, !nums.parse("1, 1").ok, "numbers: distinct rejects repeats");
+  check(W, !nums.parse("1, 10").ok, "numbers: max is enforced");
+  check(W, !nums.parse("1, 2.5").ok, "numbers: whole numbers only");
+  check(W, !nums.parse("1").ok, "numbers: minLen is enforced");
+  const g = graphInput({ directed: false, weighted: true, default: "A-B:2" });
+  const pg = g.parse("A-B:2, B-C 3\nD\nA@10/20");
+  check(W, pg.ok && pg.value.nodes.length === 4 && pg.value.edges.length === 2 && pg.value.nodes[0].x === 10, "graph: weights, lone nodes and positions parse");
+  check(W, !g.parse("A-A").ok && !g.parse("A-B, B-A").ok && !g.parse("A=B").ok, "graph: loops, duplicates and junk are rejected");
+  check(W, !graphInput({ directed: false, weighted: false, default: "" }).parse("A-B:3").ok, "graph: weights are rejected on an unweighted graph");
+  check(W, pointsInput({ default: "" }).parse("1 2, 3 4").ok, "points parse");
+  check(W, normalizeText(" 1, 2;3  ") === "1 2 3", "practice: text answers normalise separators");
+  check(W, checkPractice({ kind: "text", answer: ["a b"], prompt: "?", explanation: "x" }, "A,  B"), "practice: text answers are case-insensitive");
+  check(W, checkVizLab({ ran: ["insert"], snapshot: { b: 1, a: [2] }, practiceCorrect: 2 }, { ran: "insert", stateEquals: { a: [2], b: 1 }, practiceCorrect: 2 }), "goals: all keys hold");
+  check(W, !checkVizLab({ ran: [], snapshot: null, practiceCorrect: 0 }, { ran: "insert" }), "goals: ran fails before the op ran");
+  check(W, !checkVizLab({ ran: ["x"], snapshot: null, practiceCorrect: 0 }, {}), "goals: an empty goal never passes");
+}
+
+// ── per sim ──
+const SLUG = /^[a-z][a-z0-9-]*$/;
+const randomParams = (op, state, rng) => {
+  const out = {};
+  for (const p of op.params ?? []) {
+    if (rng.chance(0.4)) continue; // leave it to the default
+    if (p.kind === "number") out[p.id] = rng.int(p.min ?? 0, p.max ?? 99);
+    else if (p.kind === "choice") {
+      const opts = paramOptions(p, state);
+      if (opts.length) out[p.id] = rng.pick(opts).value;
+    } else if (p.kind === "toggle") out[p.id] = rng.chance(0.5);
+    else out[p.id] = paramDefault(p, state);
+  }
+  return out;
+};
+
+for (const sim of SIMS) {
+  if (only.length && !only.includes(sim.slug)) continue;
+  const W = sim.slug;
+  const t0 = Date.now();
+  // metadata
+  check(W, SLUG.test(sim.slug), "slug must be lowercase letters, digits and dashes");
+  check(W, SIM_FILES[sim.slug]?.endsWith(`/${sim.slug}.ts`), `the file must be named ${sim.slug}.ts`);
+  check(W, SIM_FILES[sim.slug]?.startsWith(`${sim.category}/`), `the file must live in the "${sim.category}" folder (its category)`);
+  check(W, VIZ_CATEGORY_IDS.includes(sim.category), `unknown category "${sim.category}"`);
+  check(W, sim.kind === "structure" || sim.kind === "algorithm", 'kind must be "structure" or "algorithm"');
+  check(W, typeof sim.title === "string" && sim.title.length > 0 && sim.title.length <= 40, "title must be 1-40 characters");
+  check(W, typeof sim.summary === "string" && sim.summary.length >= 20 && sim.summary.length <= 110, "summary must be one line of 20-110 characters");
+  check(W, typeof sim.intro === "string" && sim.intro.length >= 80, "intro must explain what you're seeing (80+ characters)");
+  check(W, Array.isArray(sim.complexity) && sim.complexity.length > 0 && sim.complexity.every((r) => r.label && r.value), "complexity needs rows with a label and a value");
+  check(W, sim.ops.length > 0, "needs at least one op");
+  check(W, new Set(sim.ops.map((o) => o.id)).size === sim.ops.length && sim.ops.every((o) => SLUG.test(o.id)), "op ids must be unique, lowercase, a-z and dashes");
+  for (const op of sim.ops) if (typeof op.code !== "function") check(W, sim.code[op.code ?? op.id], `op "${op.id}" has no code listing "${op.code ?? op.id}"`);
+  for (const [k, lines] of Object.entries(sim.code)) check(W, Array.isArray(lines) && lines.length > 0 && lines.every((l) => typeof l === "string" && l.length <= 60), `code "${k}" must be lines of at most 60 characters`);
+  check(W, sim.practice.length > 0, "needs at least one practice generator");
+  check(W, new Set(sim.practice.map((p) => p.id)).size === sim.practice.length, "practice ids must be unique");
+
+  // input
+  const texts = [sim.input.default, ...sim.input.presets.map((p) => p.text)];
+  for (const [i, text] of texts.entries()) check(W, sim.input.parse(text).ok, `${i === 0 ? "the default input" : `preset "${sim.input.presets[i - 1].label}"`} does not parse: ${sim.input.parse(text).error}`);
+  for (const s of seeds(60)) {
+    const text = sim.input.random(createRng(s));
+    check(W, text === sim.input.random(createRng(s)), `random input is not deterministic for seed ${s}`);
+    const parsed = sim.input.parse(text);
+    check(W, parsed.ok, `random input for seed ${s} does not parse: ${JSON.stringify(text)} (${parsed.error})`);
+    if (parsed.ok) texts.push(text);
+  }
+
+  // views and op runs
+  const lang = sim.lang ?? "text";
+  const validate = (where, frames) => {
+    for (const p of traceProblems({ frames, lang })) {
+      fail(W, `${where}: ${p}`);
+      break;
+    }
+    checks++;
+  };
+  for (const text of texts.slice(0, 1 + sim.input.presets.length)) {
+    const init = initFromText(sim, text);
+    if (init.ok) validate(`view of ${JSON.stringify(text.slice(0, 40))}`, [sim.view(init.state)]);
+  }
+  let runs = 0;
+  let refused = 0;
+  for (const [ti, text] of texts.entries()) {
+    const rng = createRng(1000 + ti);
+    const init = initFromText(sim, text);
+    if (!init.ok) continue;
+    let state = init.state;
+    const steps = sim.kind === "structure" ? 12 : sim.ops.length * 2;
+    for (let k = 0; k < steps; k++) {
+      const op = sim.kind === "structure" ? rng.pick(sim.ops) : sim.ops[k % sim.ops.length];
+      const from = sim.kind === "structure" ? state : init.state;
+      const params = randomParams(op, from, rng);
+      const before = stableJson(from);
+      const out = runOp(sim, from, op.id, params);
+      check(W, stableJson(from) === before, `op "${op.id}" mutated the state it was given (input ${JSON.stringify(text.slice(0, 40))})`);
+      if (out.error) {
+        refused++;
+        continue;
+      }
+      runs++;
+      const where = `op "${op.id}" ${JSON.stringify(out.params)} on ${JSON.stringify(text.slice(0, 40))}`;
+      check(W, out.frames.length > 0, `${where}: no frames`);
+      check(W, out.frames[0].code?.length > 0, `${where}: the first frame has no code listing (code key "${codeKey(op, out.params)}")`);
+      validate(where, out.frames);
+      const again = runOp(sim, from, op.id, params);
+      check(W, stableJson(again.frames) === stableJson(out.frames) && stableJson(again.state) === stableJson(out.state), `${where}: not deterministic`);
+      check(W, (() => { try { JSON.stringify(out.frames); return true; } catch { return false; } })(), `${where}: frames must be JSON`);
+      if (sim.snapshot) check(W, (() => { try { JSON.stringify(sim.snapshot(out.state)); return true; } catch { return false; } })(), `${where}: snapshot must be JSON`);
+      if (sim.kind === "structure") state = out.state;
+    }
+  }
+  check(W, runs > 0, `no op ever ran without an error (${refused} refused)`);
+
+  // practice
+  for (const gen of sim.practice) {
+    for (const d of [1, 2, 3]) {
+      for (const s of seeds(40)) {
+        const where = `practice "${gen.id}" difficulty ${d} seed ${s}`;
+        let q;
+        try {
+          q = gen.generate(createRng(s), d);
+        } catch (e) {
+          fail(W, `${where}: threw ${e.message}`);
+          break;
+        }
+        const problems = questionProblems(q);
+        check(W, problems.length === 0, `${where}: ${problems[0]}`);
+        check(W, stableJson(gen.generate(createRng(s), d)) === stableJson(q), `${where}: not deterministic`);
+        // the stated answer passes the checker (catches answers in the wrong shape)
+        const response = q.kind === "text" ? (Array.isArray(q.answer) ? q.answer[0] : q.answer) : q.kind === "number" ? String(q.answer) : q.answer;
+        check(W, checkPractice(q, response), `${where}: its own answer does not pass checkPractice`);
+      }
+    }
+  }
+
+  // the sim's own invariants
+  const testFile = path.join(SRC, "lib", "viz", "sims", SIM_FILES[sim.slug].replace(/\.ts$/, ".test.ts"));
+  if (!existsSync(testFile)) fail(W, `missing its own test file ${path.relative(path.join(HERE, ".."), testFile)}`);
+  else {
+    const kit = {
+      sim,
+      rng: createRng,
+      seeds,
+      check: (cond, msg) => check(W, cond, msg),
+      equal: (a, b, msg) => check(W, stableJson(a) === stableJson(b), `${msg}: got ${stableJson(a).slice(0, 200)}, expected ${stableJson(b).slice(0, 200)}`),
+      init: (text) => {
+        const r = initFromText(sim, text);
+        if (!r.ok) throw new Error(`input ${JSON.stringify(text)} does not parse: ${r.error}`);
+        return r.state;
+      },
+      run: (state, opId, params = {}, allowError = false) => {
+        const out = runOp(sim, state, opId, params);
+        if (out.error && !allowError) check(W, false, `op "${opId}" ${JSON.stringify(params)} refused: ${out.error}`);
+        if (!out.error) validate(`op "${opId}" ${JSON.stringify(params)}`, out.frames);
+        return out;
+      },
+      questions: (id, d, count) => {
+        const gen = sim.practice.find((p) => p.id === id);
+        if (!gen) throw new Error(`no practice generator "${id}"`);
+        return seeds(count).map((s) => gen.generate(createRng(7000 + s), d));
+      },
+    };
+    try {
+      const mod = await import(pathToFileURL(testFile).href);
+      await mod.default(kit);
+    } catch (e) {
+      fail(W, `its test file threw: ${e.stack ?? e}`);
+    }
+  }
+  console.log(`  ${sim.slug}: ${runs} runs, ${sim.practice.length} practice generators (${Date.now() - t0} ms)`);
+}
+
+if (only.length && !SIMS.some((s) => only.includes(s.slug))) failures.push(`no sim with slug ${only.join(", ")}`);
+for (const f of failures.slice(0, 80)) console.log("FAIL ", f);
+if (failures.length > 80) console.log(`… and ${failures.length - 80} more`);
+console.log(`\ntest:viz ${checks - failures.length}/${checks} checks passed, ${failures.length} failed`);
+process.exit(failures.length ? 1 : 0);

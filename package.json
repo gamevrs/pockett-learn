@@ -16,6 +16,8 @@
     "test:runner": "node scripts/runner/test.mjs",
     "test:app-links": "node scripts/test-app-links.mjs",
     "test:shell": "node scripts/test-shell.mjs",
+    "test:viz": "node scripts/test-viz.mjs",
+    "gen:viz": "node scripts/gen-viz-index.mjs",
     "ui:check": "node scripts/ui-check.mjs"
   },
   "dependencies": {
