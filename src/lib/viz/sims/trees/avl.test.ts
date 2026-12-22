@@ -194,4 +194,9 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, [ppre(pbuild(keys)).join(" ")], `preorder-after for ${keys}`);
     }
   }
+
+  const last = t.run(t.init("42"), "delete", { x: 42 });
+  t.check(!last.frames.some((f) => f.note.includes("walk back up")), "deleting the only key leaves nothing to walk back up");
+  const atRoot = t.run(t.init("30, 20, 40, 10"), "delete", { x: 40 });
+  t.check(!atRoot.frames.some((f) => f.note.includes("keep checking upwards")), "after a fix at the root there is nothing above to check");
 }

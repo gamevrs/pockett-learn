@@ -227,7 +227,7 @@ await Promise.all([worker(), worker(), worker()]);   // 3 at a time
             id: "t3",
             description: "zero permits: acquire waits for a release",
             assertionCode:
-              'const s = new Semaphore(0);\nlet got = 0;\ns.acquire().then(() => got++);\ns.acquire().then(() => got++);\nawait sim.tick(50);\nassertEqual(got, 0, "With no permits, acquire() must wait");\ns.release();\nawait sim.flush();\nassertEqual(got, 1, "One release lets exactly one waiter in");\ns.release();\nawait sim.flush();\nassertEqual(got, 2, "A second release lets the other one in");',
+              'const s = new Semaphore(0);\nlet got = 0;\ns.acquire().then(() => got++);\ns.acquire().then(() => got++);\nawait sim.tick(50);\nassertEqual(got, 0, "With no permits, acquire() must wait");\ns.release();\nawait sim.flush();\nassertEqual(got, 1, "One release lets exactly one waiter in");\ns.release();\nawait sim.flush();\nassertEqual(got, 2, "A second release lets the other one in");\ns.acquire().then(() => got++);\nawait sim.tick(10);\nassertEqual(got, 2, "Both released permits went to the two waiters, so a third acquire() must wait. Did release() also add to the free count?");',
           },
         ],
         hints: ["Keep the free count and an array of resolve functions for the callers that are waiting.", "In `release`, if the waiting list is not empty, resolve its first entry and do not touch the count."],

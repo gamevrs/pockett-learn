@@ -630,7 +630,7 @@ export default defineSim<State, null>({
           const options = rng.shuffle([label(good), ...wrong.filter((w, i, arr) => w !== label(good) && arr.indexOf(w) === i)]);
           return {
             kind: "choice",
-            prompt: `Which chain of reductions proves that ${NAMES[target]} is NP-hard?`,
+            prompt: `Using only the arrows on the map, which chain of reductions proves that ${NAMES[target]} is NP-hard?`,
             options,
             answer: options.indexOf(label(good)),
             explanation: `It must start at a problem already known to be hard (SAT) and follow arrows that exist on the map: ${label(good)}. A reversed chain proves nothing about ${NAMES[target]}.`,
@@ -644,7 +644,7 @@ export default defineSim<State, null>({
         if (options.every((v, i) => v === answer[i])) options = [...options.slice(1), options[0]];
         return {
           kind: "order",
-          prompt: `Order the problems along the chain of reductions that proves **${NAMES[target]}** NP-hard, starting from SAT.`,
+          prompt: `Order the problems along the chain of arrows on the map that proves **${NAMES[target]}** NP-hard, starting from SAT.`,
           options,
           answer,
           explanation: `Follow the arrows from SAT: ${answer.join(" → ")}. Each arrow passes NP-hardness one step on.`,

@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, NULL_L, chainGraph, dllLinks, floatSpot, freshId, makeNodes, values, type LNode } from "./_linked.ts";
+import { MAX_NODES, NULL_ID, NULL_L, chainGraph, dllLinks, floatSpot, freshId, makeNodes, ptrValue, values, type LNode } from "./_linked.ts";
 
 /**
  * Doubly linked list: every node has `next` and `prev`, and the list keeps both `head` and `tail`. Both ends are O(1)
@@ -59,9 +59,10 @@ function dFrame(order: LNode[], note: string, o: Look = {}): VizFrame {
   const lead = order.length > 0 || Boolean(o.float);
   const count = (lead ? 1 : 0) + order.length + 1;
   const float = o.float ? [{ node: o.float, ...floatSpot(count, (lead ? 1 : 0) + (o.at ?? 0)) }] : undefined;
+  const ptrs: Ptrs = { head: order[0]?.id ?? (lead ? NULL_L : null), tail: order.at(-1)?.id ?? null, ...o.ptrs };
   return {
-    graph: chainGraph({ order, nullNode: true, leadNull: lead, float, links: o.links ?? dllLinks(order), ptrs: { head: order[0]?.id ?? (lead ? NULL_L : null), tail: order.at(-1)?.id ?? null, ...o.ptrs }, roles: o.roles, activeEdges: o.activeEdges }),
-    vars: { size: order.length, head: order[0]?.value ?? "null", tail: order.at(-1)?.value ?? "null" },
+    graph: chainGraph({ order, nullNode: true, leadNull: lead, float, links: o.links ?? dllLinks(order), ptrs, roles: o.roles, activeEdges: o.activeEdges }),
+    vars: { size: order.length, head: ptrValue(ptrs.head), tail: ptrValue(ptrs.tail) },
     ...(o.line ? { line: o.line } : {}),
     note,
   };

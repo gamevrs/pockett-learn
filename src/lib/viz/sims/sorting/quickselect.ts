@@ -118,7 +118,7 @@ function selectFrames(input: number[], k: number, randomPivot: boolean, seed: nu
     if (q !== hi) {
       swap(q, hi);
       push({ range: [lo, hi], done: out(), roles: { swap: [q, hi] }, pointers: { q, t }, line: 7, vars: vars(p), note: `The pivot swaps into index ${q}: ${q - lo === 1 ? "1 smaller value sits" : `${q - lo} smaller values sit`} left of it, so ${p} is at its sorted index.` });
-    } else push({ range: [lo, hi], done: out(), roles: { pivot: [q] }, pointers: { q, t }, line: 7, vars: vars(p), note: `Every other value in the range is smaller than ${p}, so the pivot stays at index ${q}, its sorted index.` });
+    } else push({ range: [lo, hi], done: out(), roles: { pivot: [q] }, pointers: { q, t }, line: 7, vars: vars(p), note: lo === hi ? `${p} is alone in the range, so it is already at its sorted index, ${q}.` : `Every other value in the range is smaller than ${p}, so the pivot stays at index ${q}, its sorted index.` });
     if (q === t) {
       push({ range: [lo, hi], done: out(), roles: { found: [q] }, pointers: { t }, line: 8, vars: vars(p), note: `q = ${q} is the target index, so ${p} is the answer.` });
       break;
@@ -141,11 +141,11 @@ export default defineSim<State, number[]>({
   category: "sorting",
   summary: "Find the k-th smallest value by partitioning like quick sort, but following only one side.",
   intro:
-    "Quickselect looks for the value that would sit at index k - 1 (the `t` arrow) if the array were sorted. Each round partitions the **shaded range** around a pivot (dark), as in quick sort with Lomuto partitioning, so the pivot lands at its sorted index q.\n\nIf q is the target, that pivot is the answer (green). If not, only the side that holds the target is kept; the rest greys out and is never looked at again. On average that is about 2n comparisons in total, far fewer than sorting.",
+    "Quickselect looks for the value that would sit at index k - 1 (the `t` arrow) if the array were sorted. Each round partitions the **shaded range** around a pivot (dark), as in quick sort with Lomuto partitioning, so the pivot lands at its sorted index q.\n\nIf q is the target, that pivot is the answer (green). If not, only the side that holds the target is kept; the rest greys out and is never looked at again. On average that is about 3n comparisons in total for a long list, against O(n log n) for sorting it.",
   kind: "algorithm",
   keywords: ["kth smallest", "selection", "median", "hoare's find", "order statistic"],
   complexity: [
-    { label: "Average case", value: "O(n)", note: "Each round keeps about half the range on average." },
+    { label: "Average case", value: "O(n)", note: "Each round keeps about two thirds of the range on average, so the work shrinks fast." },
     { label: "Worst case", value: "O(n²)", note: "A fixed pivot on sorted input keeps all but one value each round." },
     { label: "Extra space", value: "O(1)", note: "A loop, not recursion: only one side is kept." },
   ],

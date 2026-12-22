@@ -238,6 +238,9 @@ const view = (s: BstState): VizFrame => {
   return treeFrame(s.root, keys.length ? `${keys.length} keys, ${height(s.root)} levels. Smaller keys go left, larger go right.` : "The tree is empty. Insert a key to start.");
 };
 
+/** How much of the tree a failed find looked at. */
+const checkedText = (checked: number, total: number) => (checked < total ? `Only ${checked} of ${total} keys were checked.` : total === 1 ? "The one key was checked." : `All ${total} keys were checked: this tree is a single path.`);
+
 export default defineSim<BstState, number[]>({
   slug: "bst",
   title: "Binary search tree",
@@ -306,7 +309,7 @@ export default defineSim<BstState, number[]>({
           frames.push(treeFrame(s.root, `${x} == ${hit.key}: found it after ${done.length} comparison${done.length === 1 ? "" : "s"}.`, { done: done.slice(0, -1), found: [hit.id] }, { line: 3 }));
           return { frames, state: s, result: "found" };
         }
-        frames.push(treeFrame(s.root, `The next spot is empty, so ${x} is not in the tree. Only ${done.length} of ${size(s.root)} keys were checked.`, { done }, { line: 6 }));
+        frames.push(treeFrame(s.root, `The next spot is empty, so ${x} is not in the tree. ${checkedText(done.length, size(s.root))}`, { done }, { line: 6 }));
         return { frames, state: s, result: "not found" };
       },
     },
@@ -335,7 +338,8 @@ export default defineSim<BstState, number[]>({
         if (!hit.left || !hit.right) {
           const child = (hit.left ?? hit.right)!;
           const root = replaceNode(s.root, hit.id, () => child);
-          frames.push(treeFrame(s.root, `${x} has one child, ${child.key}. Every key under ${child.key} is on the same side of ${x}'s parent, so ${child.key} can take ${x}'s place.`, { done: above, removed: [hit.id], pivot: [child.id] }, { line: 3 }));
+          const why = above.length ? `Every key under ${child.key} is on the same side of ${x}'s parent, so ${child.key} can take ${x}'s place.` : `${x} is the root, so ${child.key} becomes the new root.`;
+          frames.push(treeFrame(s.root, `${x} has one child, ${child.key}. ${why}`, { done: above, removed: [hit.id], pivot: [child.id] }, { line: 3 }));
           frames.push(treeFrame(root, `${child.key} moved up into ${x}'s place, with its subtree.`, { done: above, swap: [child.id] }, { line: 3 }));
           return { frames, state: { ...s, root }, result: "deleted (one child)" };
         }
@@ -396,7 +400,7 @@ export default defineSim<BstState, number[]>({
             : `${z.key} has only one child, ${replacement.key}, which moves up into its place.`;
         return {
           kind: "pick",
-          prompt: `You delete **${z.key}**. Which node's key ends up in ${z.key}'s spot? Tap it.`,
+          prompt: `You delete **${z.key}**. A key with two children is replaced by its successor (the next larger key). Which node's key ends up in ${z.key}'s spot? Tap it.`,
           answer: replacement.id,
           explanation: why,
           frame: view(t),

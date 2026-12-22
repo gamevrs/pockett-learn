@@ -5,6 +5,12 @@ const sql = (code: string) => "~~~sql\n" + code.trim() + "\n~~~";
 /** Fenced plain-text block (tables the learner cannot see because they live in a hidden setup). */
 const txt = (code: string) => "~~~text\n" + code.replace(/^\n+|\s+$/g, "") + "\n~~~";
 
+/** Check code: the final SELECT has its own ORDER BY (one inside OVER or a subquery doesn't count). SQLite often returns grouped rows sorted by luck. */
+const finalOrderBy = (by: string) => String.raw`
+let q = result.sql.replace(/--.*|'[^']*'/g, " ");
+while (/\([^()]*\)/.test(q)) q = q.replace(/\([^()]*\)/g, " ");
+assert(/\border\s+by\b/i.test(q), "The rows came out in the right order by luck: only a final ORDER BY guarantees it. End the query with ORDER BY ${by}");`;
+
 type Tone = "active" | "done" | "path";
 /** Tones for a whole grid row of `n` columns. */
 const rowN = (r: number, n: number, tone: Tone) => Array.from({ length: n }, (_, c) => ({ r, c, tone }));
@@ -166,7 +172,7 @@ ORDER BY acct, day, id;
           { id: "t1", description: "one row per entry", assertionCode: `assertEqual(rows.length, 7, "A window function keeps every row: expected 7 rows");` },
           { id: "t2", description: "account A's balances", assertionCode: `assertEqual(rows.filter((r) => r.acct === "A").map((r) => r.balance), [100, 70, 50, 60], "A goes 100, 70, 50, 60");` },
           { id: "t3", description: "each account starts from 0", assertionCode: `assertEqual(rows.filter((r) => r.acct === "B").map((r) => r.balance), [50, 75, 15], "B goes 50, 75, 15. Did you PARTITION BY acct?");` },
-          { id: "t4", description: "same-day entries get their own balance", assertionCode: `const two = rows.find((r) => r.id === 2);\nassert(two !== undefined && two.balance === 70, "Entry 2 should show 70, not the end-of-day 50. Order the window by day, then id");\nassertEqual(rows.map((r) => r.id), [1, 2, 4, 6, 3, 5, 7], "Order by acct, day, id");` },
+          { id: "t4", description: "same-day entries get their own balance", assertionCode: `const two = rows.find((r) => r.id === 2);\nassert(two !== undefined && two.balance === 70, "Entry 2 should show 70, not the end-of-day 50. Order the window by day, then id");\nassertEqual(rows.map((r) => r.id), [1, 2, 4, 6, 3, 5, 7], "Order by acct, day, id");` + finalOrderBy("acct, day, id") },
         ],
         hints: ["`SUM(amount) OVER (PARTITION BY acct ORDER BY …)` keeps the rows.", "With only `ORDER BY day`, entries 2 and 4 share a day and get the same total. Add `id` as a tie-breaker."],
       },
@@ -202,7 +208,7 @@ ORDER BY sensor, ts;
         tests: [
           { id: "t1", description: "a first reading has no change", assertionCode: `const firsts = rows.filter((r) => r.ts === "08:00");\nassert(firsts.length === 2 && firsts.every((r) => r.change === null), "Each sensor's first reading has nothing before it, so change is NULL");` },
           { id: "t2", description: "sensor s1", assertionCode: `assertEqual(rows.filter((r) => r.sensor === "s1").map((r) => r.change), [null, 3, -2], "s1 goes 20, 23, 21");` },
-          { id: "t3", description: "sensor s2 doesn't look at s1", assertionCode: `assertEqual(rows.filter((r) => r.sensor === "s2").map((r) => r.change), [null, 4, 0], "s2 goes 5, 9, 9. PARTITION BY sensor keeps s1's values out");` },
+          { id: "t3", description: "sensor s2 doesn't look at s1", assertionCode: `assertEqual(rows.filter((r) => r.sensor === "s2").map((r) => r.change), [null, 4, 0], "s2 goes 5, 9, 9. PARTITION BY sensor keeps s1's values out");\nassertEqual(rows.map((r) => r.sensor + " " + r.ts), ["s1 08:00", "s1 09:00", "s1 10:00", "s2 08:00", "s2 09:30", "s2 11:00"], "Order the rows by sensor, then ts");` + finalOrderBy("sensor, ts") },
         ],
         hints: ["`LAG(value) OVER (…)` reads the previous row's value; subtract it from `value`.", "Partition by sensor and order by ts, so each sensor has its own history."],
       },
@@ -343,7 +349,7 @@ ORDER BY genre, plays DESC, title;
         tests: [
           { id: "t1", description: "ties keep every song", assertionCode: `assertEqual(rows.filter((r) => r.genre === "jazz").map((r) => r.title), ["Low Tide", "Night Bus", "Blue Hour", "Tin Roof"], "jazz's two highest counts are 55 and 40, and two songs have each. ROW_NUMBER or RANK would lose some");` },
           { id: "t2", description: "every genre gets its own top two", assertionCode: `assertEqual(rows.filter((r) => r.genre === "folk").map((r) => r.title), ["Old Road", "Hill Song"], "folk's top counts are 20 and 12. Rank inside each genre with PARTITION BY");` },
-          { id: "t3", description: "the whole list in order", assertionCode: `assertEqual(rows.map((r) => r.title), ["Old Road", "Hill Song", "Low Tide", "Night Bus", "Blue Hour", "Tin Roof", "Glow"], "folk, then jazz, then soul; highest plays first");` },
+          { id: "t3", description: "the whole list in order", assertionCode: `assertEqual(rows.map((r) => r.title), ["Old Road", "Hill Song", "Low Tide", "Night Bus", "Blue Hour", "Tin Roof", "Glow"], "folk, then jazz, then soul; highest plays first");` + finalOrderBy("genre, plays DESC, title") },
         ],
         hints: ["Rank inside each genre with `DENSE_RANK() OVER (PARTITION BY genre ORDER BY plays DESC)` in a CTE.", "Filter `WHERE r <= 2` outside the CTE, then sort."],
       },
@@ -387,7 +393,7 @@ ORDER BY user_id;
         tests: [
           { id: "t1", description: "one row per user", assertionCode: `assertEqual(rows.map((r) => r.user_id), [10, 11, 12, 13], "Exactly one row for each of the four users. Joining on MAX(moved_on) gives user 12 two rows");` },
           { id: "t2", description: "same-day moves: the higher id wins", assertionCode: `const u = rows.filter((r) => r.user_id === 12);\nassert(u.length === 1 && u[0].city === "Goa", "User 12 moved to Pune and then Goa on the same day; Goa (id 5) is the later row");` },
-          { id: "t3", description: "current cities", assertionCode: `assertEqual(rows.map((r) => r.city), ["Lyon", "Oslo", "Goa", "Kyiv"], "The latest city per user");` },
+          { id: "t3", description: "current cities", assertionCode: `assertEqual(rows.map((r) => r.city), ["Lyon", "Oslo", "Goa", "Kyiv"], "The latest city per user, in user_id order");` + finalOrderBy("user_id") },
         ],
         hints: ["Number each user's rows newest first with ROW_NUMBER.", "Order the window by `moved_on DESC, id DESC` and keep `rn = 1`."],
       },
@@ -417,7 +423,7 @@ ORDER BY user_id;
         title: "Dates are text, CASE is a switch",
         body:
           "SQLite stores dates as ISO text (`'2026-03-14'`, `'2026-03-14 09:30'`), which sorts and compares correctly. A few functions do the rest:\n\n" +
-          "| you want | SQLite | MySQL / Postgres say |\n|---|---|---|\n| the month | `strftime('%Y-%m', d)` | `DATE_FORMAT(d, '%Y-%m')` / `to_char` |\n| the date part | `date(d)` | `DATE(d)` |\n| days between | `julianday(b) - julianday(a)` | `DATEDIFF(b, a)` / `b - a` |\n| the next day | `date(d, '+1 day')` | `d + INTERVAL 1 DAY` |\n\n" +
+          "| you want | SQLite | MySQL | Postgres |\n|---|---|---|---|\n| the month | `strftime('%Y-%m', d)` | `DATE_FORMAT(d, '%Y-%m')` | `to_char(d, 'YYYY-MM')` |\n| the date part | `date(d)` | `DATE(d)` | `d::date` |\n| days between | `julianday(b) - julianday(a)` | `DATEDIFF(b, a)` | `b - a` |\n| the next day | `date(d, '+1 day')` | `d + INTERVAL 1 DAY` | `d + INTERVAL '1 day'` |\n\n" +
           "**Conditional aggregation** puts a `CASE` inside an aggregate, so one pass can count several things at once:\n\n" +
           sql(`
 SELECT team,
@@ -525,7 +531,7 @@ GROUP BY month
 ORDER BY month;
 `,
         tests: [
-          { id: "t1", description: "one row per month", assertionCode: `assertEqual(rows.map((r) => r.month), ["2026-01", "2026-02", "2026-03"], "Group by strftime('%Y-%m', placed_at)");` },
+          { id: "t1", description: "one row per month", assertionCode: `assertEqual(rows.map((r) => r.month), ["2026-01", "2026-02", "2026-03"], "Group by strftime('%Y-%m', placed_at)");` + finalOrderBy("month") },
           { id: "t2", description: "orders per month", assertionCode: `assertEqual(rows.map((r) => r.orders), [3, 4, 1], "January has 3 orders, February 4 (order 8 is in February too), March 1");` },
           { id: "t3", description: "shares are fractions, not integers", assertionCode: `assert(rows.length === 3, "Expected three months first");\nassert(rows[0].delivered_share !== 0, "January's share came out as 0: integer division. Multiply by 1.0 or use AVG");\nassertClose(rows[0].delivered_share, 0.67, 0.001, "January: 2 of 3 delivered");\nassertClose(rows[1].delivered_share, 0.5, 0.001, "February: 2 of 4 delivered");\nassertClose(rows[2].delivered_share, 1, 0.001, "March: 1 of 1 delivered");` },
         ],
@@ -568,7 +574,7 @@ GROUP BY team
 ORDER BY team;
 `,
         tests: [
-          { id: "t1", description: "one row per team", assertionCode: `assertEqual(rows.map((r) => r.team), ["app", "data", "web"], "Three teams, one row each");` },
+          { id: "t1", description: "one row per team", assertionCode: `assertEqual(rows.map((r) => r.team), ["app", "data", "web"], "Three teams, one row each");` + finalOrderBy("team") },
           { id: "t2", description: "app's counts", assertionCode: `const app = rows.find((r) => r.team === "app");\nassert(app !== undefined, "No app row");\nassertEqual([app.low, app.mid, app.high], [1, 1, 2], "app has 1 low, 1 mid, 2 high");` },
           { id: "t3", description: "missing priorities are 0", assertionCode: `const d = rows.find((r) => r.team === "data");\nconst w = rows.find((r) => r.team === "web");\nassert(d !== undefined && w !== undefined, "Need data and web rows");\nassert(d.mid !== null && d.high !== null, "data has no mid or high tickets: that's 0, not NULL. Add ELSE 0");\nassertEqual([d.low, d.mid, d.high, w.low, w.mid, w.high], [2, 0, 0, 0, 2, 1], "data: 2, 0, 0 and web: 0, 2, 1");` },
         ],
@@ -700,7 +706,7 @@ LEFT JOIN signups s ON s.day = d.day
 ORDER BY d.day;
 `,
         tests: [
-          { id: "t1", description: "every day in the range", assertionCode: `assertEqual(rows.map((r) => r.day), ["2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06"], "Six days, 1 to 6 April, with no extra day after the last");` },
+          { id: "t1", description: "every day in the range", assertionCode: `assertEqual(rows.map((r) => r.day), ["2026-04-01", "2026-04-02", "2026-04-03", "2026-04-04", "2026-04-05", "2026-04-06"], "Six days, 1 to 6 April, with no extra day after the last");` + finalOrderBy("day") },
           { id: "t2", description: "missing days are 0", assertionCode: `const gap = rows.filter((r) => r.day === "2026-04-03" || r.day === "2026-04-04");\nassert(gap.length === 2 && gap.every((r) => r.n === 0), "3 and 4 April have no sign-ups: n should be 0, not NULL (COALESCE)");` },
           { id: "t3", description: "real days keep their counts", assertionCode: `assertEqual(rows.map((r) => r.n), [3, 5, 0, 0, 2, 1], "The counts in day order");` },
         ],

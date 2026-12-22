@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, type LNode } from "./_linked.ts";
+import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, ptrValue, type LNode } from "./_linked.ts";
 
 /**
  * Stack (last in, first out), built two ways. Array: items fill cells from index 0 and `top` is size - 1; a push
@@ -72,13 +72,14 @@ function arrFrame(slots: (number | null)[], size: number, note: string, o: { rol
   };
 }
 
-function linkFrame(items: LNode[], note: string, o: { float?: LNode; links?: [string, string][]; ptrs?: Record<string, string | null | undefined>; roles?: Roles<string>; activeEdges?: [string, string][]; line?: number; stack?: (number | string)[] } = {}): VizFrame {
+function linkFrame(items: LNode[], note: string, o: { float?: LNode; links?: [string, string][]; ptrs?: Record<string, string | null | undefined>; roles?: Roles<string>; activeEdges?: [string, string][]; line?: number; stack?: (number | string)[]; size?: number } = {}): VizFrame {
   const order = items.slice().reverse();
   const float = o.float ? [{ node: o.float, ...floatSpot(order.length + 1, 0) }] : undefined;
+  const ptrs: Record<string, string | null | undefined> = { top: order[0]?.id ?? null, ...o.ptrs };
   return {
-    graph: chainGraph({ order, nullNode: true, float, links: o.links ?? nextLinks(order), ptrs: { top: order[0]?.id ?? null, ...o.ptrs }, roles: o.roles, activeEdges: o.activeEdges }),
+    graph: chainGraph({ order, nullNode: true, float, links: o.links ?? nextLinks(order), ptrs, roles: o.roles, activeEdges: o.activeEdges }),
     stacks: panel(o.stack ?? vals(items)),
-    vars: { size: items.length, top: order[0]?.value ?? "null" },
+    vars: { size: o.size ?? items.length, top: ptrValue(ptrs.top) },
     ...(o.line ? { line: o.line } : {}),
     note,
   };
@@ -148,7 +149,7 @@ function popFrames(s: StackState): VizFrame[] {
   const top = order[0];
   const next = order[1];
   frames.push(linkFrame(s.items, `The top node holds ${x}: that is the value to return.`, { roles: { removed: [top.id] }, line: 7 }));
-  frames.push(linkFrame(s.items, next ? `Move top to the next node, ${next.value}. Nothing points at ${x} any more.` : `${x} was the only node, so top becomes null.`, { ptrs: { top: next?.id ?? null }, roles: { removed: [top.id], ...(next ? { compare: [next.id] } : {}) }, activeEdges: [[top.id, next?.id ?? NULL_ID]], line: 8, stack: vals(after.items) }));
+  frames.push(linkFrame(s.items, next ? `Move top to the next node, ${next.value}. Nothing points at ${x} any more.` : `${x} was the only node, so top becomes null.`, { ptrs: { top: next?.id ?? null }, roles: { removed: [top.id], ...(next ? { compare: [next.id] } : {}) }, activeEdges: [[top.id, next?.id ?? NULL_ID]], line: 8, stack: vals(after.items), size: n - 1 }));
   frames.push(linkFrame(after.items, `pop() returns ${x}: last in, first out. O(1).`, { line: 9 }));
   return frames;
 }
@@ -187,7 +188,7 @@ export default defineSim<StackState, number[]>({
   complexity: [
     { label: "Push", value: "O(1)", note: "Array: O(1) amortised; a full array is copied once into one twice as big." },
     { label: "Pop, peek", value: "O(1)", note: "Only the top is touched." },
-    { label: "Space", value: "O(n)", note: "The array keeps up to half its cells spare; nodes need a pointer each." },
+    { label: "Space", value: "O(n)", note: "The array never shrinks, so it is sized for the most items it has held (4 cells at least); nodes need a pointer each." },
   ],
   input: numbersInput({
     label: "Items to push, bottom first",

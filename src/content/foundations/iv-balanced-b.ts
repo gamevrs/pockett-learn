@@ -178,7 +178,7 @@ lane 1  H --> 3 --> 8 --> 12 ---> 17 --> 21 --> 26 --> 30 ->
           answer: 2,
           feedback: {
             0: "Its worst case is O(n), worse than a red-black tree's O(log n); the bound is only expected.",
-            1: "About 2 pointers per key plus the coin-flip levels: similar to a tree, not a reason to switch.",
+            1: "About 2 pointers per key, coin-flip levels included: similar to a tree, not a reason to switch.",
             3: "A skip list keeps keys sorted, like a tree does.",
           },
           hint: "Think about what a red-black tree does after an insert, and how far up the tree that work can spread.",
@@ -421,7 +421,7 @@ work ≤ n/4·1 + n/8·2 + n/16·3 + ...
       {
         kind: "question",
         title: "Complete heap sort",
-        body: "Fill in the start of the build loop and the heap size used during extraction.",
+        body: "Fill in two values: the **last index that has a child**, where the build loop starts, and the heap's size during extraction.",
         question: {
           type: "blanks",
           language: "python",
@@ -434,7 +434,7 @@ work ≤ n/4·1 + n/8·2 + n/16·3 + ...
         sift_down(a, 0, ___)`,
           answers: [["n // 2 - 1", "n//2 - 1", "n//2-1"], ["end"]],
           options: ["n // 2 - 1", "n // 2", "n - 1", "end", "end + 1", "n"],
-          hint: "The build starts at the last index that has a child. During extraction the heap is everything before the item you just moved to the end.",
+          hint: "Index i has a child only if `2 * i + 1` is at most `n - 1`. During extraction the heap is everything before the item you just moved to the end.",
         },
         explanation: "The last parent is `n // 2 - 1` (its left child `2i + 1` is the last index or the one before). In round `end`, the heap is indexes 0 to `end - 1`, so its size is `end`: passing `n` would pull the sorted tail back into the heap.",
       },

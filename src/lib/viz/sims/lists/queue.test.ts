@@ -1,5 +1,6 @@
 import type { VizFrame } from "../../types.ts";
 import type { VizTestKit } from "../../testkit.ts";
+import { checkVarsMatchBadges } from "./_vars-check.ts";
 
 /**
  * Queue: after random op sequences (switching between circular array and linked list) the items equal a plain array
@@ -156,5 +157,11 @@ export default function test(t: VizTestKit) {
       }
       t.equal(q.answer, f, `front-after cap=${cap}`);
     }
+  }
+
+  for (const text of ["", "5", "5, 8", "5, 8, 5"]) {
+    const linked = t.run(t.init(text), "use", { impl: "linked" }).state;
+    checkVarsMatchBadges(t, t.run(linked, "enqueue", { x: 9 }).frames, ["front", "back"], `enqueue on "${text}"`);
+    if (text) checkVarsMatchBadges(t, t.run(linked, "dequeue").frames, ["front", "back"], `dequeue on "${text}"`);
   }
 }

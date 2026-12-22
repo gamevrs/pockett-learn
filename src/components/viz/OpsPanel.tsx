@@ -94,7 +94,8 @@ function ParamField({ param: p, state, value, onChange, disabled }: { param: Viz
         className={`input !h-10 font-mono !text-sm ${p.kind === "number" ? "!w-[4.5rem]" : "!w-32"}`}
         value={String(shown)}
         onChange={(e) => onChange(e.target.value)}
-        inputMode={p.kind === "number" ? "numeric" : "text"}
+        // iOS's numeric keypad has no minus key, so only fields that can't go below 0 use it
+        inputMode={p.kind === "number" && p.min !== undefined && p.min >= 0 ? "numeric" : "text"}
         autoComplete="off"
         spellCheck={false}
         disabled={disabled}

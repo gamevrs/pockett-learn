@@ -101,6 +101,9 @@ export default function test(t: VizTestKit) {
       const order = settleOrder(g, source);
       t.equal(settled, order.slice(0, settled.length), "next-settled shows a real moment of the run");
       t.equal(q.answer, order[settled.length], "next-settled answer");
+      const dist = floyd(g).get(source)!;
+      const tied = order.slice(settled.length).filter((v) => dist.get(v) === dist.get(String(q.answer))).length > 1;
+      t.check(!tied || q.prompt.includes("Equal distances go in name order"), "a next-settled question with a tie says how ties are broken");
       const top = String(q.frame?.stacks?.[0]?.items[0] ?? "");
       if (settled.includes(entry(top).v)) staleTops++;
     }

@@ -253,7 +253,9 @@ function Answer({
         className="input !h-12 max-w-sm !rounded-xl font-mono !text-lg"
         value={typeof response === "string" ? response : ""}
         onChange={(e) => setResponse(e.target.value)}
-        inputMode={q.kind === "number" ? "numeric" : "text"}
+        // the same keyboard for every question: iOS's numeric keypad has no minus key, and switching to another one only for
+        // negative answers would give them away
+        inputMode="text"
         placeholder={q.kind === "number" ? "A number" : "Your answer"}
         autoComplete="off"
         spellCheck={false}

@@ -33,6 +33,9 @@ function cover(n: number, l: number, r: number) {
   return nodes.filter((x) => inside(x) && !(x.parent && inside(byK.get(x.parent)!)));
 }
 
+/** Partly inside [l, r], so an add or query looks at both children. */
+const overlapsPartly = (x: { l: number; r: number }, l: number, r: number) => x.l <= r && l <= x.r && !(l <= x.l && x.r <= r);
+
 function consistent(t: VizTestKit, s: State, model: number[], where: string) {
   const nodes = allNodes(model.length);
   const byK = new Map(nodes.map((x) => [x.k, x]));
@@ -69,14 +72,20 @@ export default function test(t: VizTestKit) {
         const v = rng.int(0, 99);
         const out = t.run(state, "update", { i: String(l), v });
         model[l] = v;
+        const before = state;
         state = out.state as State;
-        // only nodes on the path to the leaf may change (tags pushed along it aside)
+        // the last note names exactly the off-path nodes that changed (they took a pushed tag)
+        const offPath = allNodes(n).filter((x) => (l < x.l || x.r < l) && before.val[x.k] !== state.val[x.k]);
+        const said = /Off the path, only nodes? (.+) changed/.exec(out.frames.at(-1)!.note ?? "")?.[1].split(", ") ?? [];
+        t.equal(said.sort(), offPath.map((x) => (x.l === x.r ? `${x.l}` : `${x.l}-${x.r}`)).sort(), `${where}: off-path nodes that changed`);
       } else if (kind === "add") {
         const d = rng.pick([-3, -2, -1, 1, 2, 3, 5]);
         if (model.slice(l, r + 1).some((x) => Math.abs(x + d) > 999)) continue;
         const out = t.run(state, "add", { l: String(l), r: String(r), d });
-        const tags = cover(n, l, r).filter((x) => x.l !== x.r).length;
+        const tags = (out.state as State).tag.filter((x) => x !== 0).length;
         t.equal(out.result, `${d > 0 ? `+${d}` : d} on [${l}, ${r}], ${tags} tag${tags === 1 ? "" : "s"} left`, `${where}: add`);
+        const visited = allNodes(n).filter((x) => !x.parent || (x.parent && overlapsPartly(allNodes(n).find((p) => p.k === x.parent)!, l, r))).length;
+        t.check(out.frames.at(-1)!.note?.includes(`visiting ${visited} of the tree's ${allNodes(n).length} node`), `${where}: ${visited} nodes visited (${out.frames.at(-1)!.note})`);
         for (let x = l; x <= r; x++) model[x] += d;
         state = out.state as State;
       } else {
@@ -97,6 +106,10 @@ export default function test(t: VizTestKit) {
   t.equal(t.run(one, "add", { l: "0", r: "0", d: 3 }).result, "+3 on [0, 0], 0 tags left", "adding to a single leaf leaves no tag");
   const eight = t.init("5, 8, 6, 3, 2, 7, 2, 6") as State;
   t.equal(t.run(eight, "add", { l: "0", r: "7", d: 1 }).result, "+1 on [0, 7], 1 tag left", "a whole-array add tags only the root");
+  const plus = t.run(eight, "add", { l: "0", r: "7", d: 2 }).state;
+  t.equal(t.run(plus, "add", { l: "0", r: "7", d: -2 }).result, "-2 on [0, 7], 0 tags left", "opposite adds cancel the tag");
+  const left = t.run(eight, "add", { l: "0", r: "3", d: 2 }).state;
+  t.equal(t.run(left, "add", { l: "4", r: "7", d: 3 }).result, "+3 on [4, 7], 2 tags left", "an older tag still counts");
   t.check(t.run(eight, "query", { l: "3", r: "1" }, true).error, "From > To is refused");
 
   for (const d of [1, 2, 3] as const) {

@@ -93,4 +93,6 @@ export default function test(t: VizTestKit) {
     for (const q of t.questions("shifts", d, 40)) t.equal(q.answer, inversions((q.data as { array: number[] }).array), "shifts answer = inversions");
     for (const q of t.questions("comparisons", d, 40)) t.equal(q.answer, reference((q.data as { array: number[] }).array).cmp, "comparisons answer");
   }
+
+  t.check(!t.sim.view(t.init("1, 2, 3")).note?.includes("not sorted"), "the opening note doesn't call a sorted list unsorted");
 }

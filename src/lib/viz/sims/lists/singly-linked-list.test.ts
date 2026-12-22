@@ -1,5 +1,6 @@
 import type { VizFrame } from "../../types.ts";
 import type { VizTestKit } from "../../testkit.ts";
+import { checkVarsMatchBadges } from "./_vars-check.ts";
 
 /**
  * Singly linked list: after random op sequences the list equals a plain array model, node ids are unique and read as
@@ -154,4 +155,13 @@ export default function test(t: VizTestKit) {
       t.equal(label, at < 0 ? "null" : String(values[at]), `reverse-pointers ${which} after ${k} on ${values}`);
     }
   }
+
+  for (const text of ["", "5", "5, 8", "5, 8, 5"]) {
+    const n = text ? text.split(", ").length : 0;
+    const s0 = t.init(text);
+    for (const [op, params] of [["add-front", { x: 9 }], ["add-back", { x: 9 }], ["add-at", { i: n, x: 9 }]] as const) checkVarsMatchBadges(t, t.run(s0, op, params).frames, ["head", "tail"], `${op} on "${text}"`);
+    if (n) for (const [op, params] of [["remove-front", {}], ["remove-back", {}], ["remove-at", { i: n - 1 }]] as const) checkVarsMatchBadges(t, t.run(s0, op, params).frames, ["head", "tail"], `${op} on "${text}"`);
+  }
+  const noTail = t.run(t.init("5"), "tail-pointer", { on: false }).state;
+  t.check(!t.run(noTail, "remove-back").frames.some((f) => f.note.includes("tail both")), "without a tail pointer, removing the last node doesn't set tail");
 }

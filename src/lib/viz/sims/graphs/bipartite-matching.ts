@@ -168,7 +168,8 @@ function kuhnFrames(g: VizGraph): { frames: VizFrame[]; size: number; pairs: [st
       );
     } else {
       path = [];
-      frames.push(snap(`No augmenting path starts at ${u}: every route ends at a taken node whose owner can't move. ${u} stays unmatched.`, 8, { idle: true }));
+      const why = neighbours(g, u).length ? `No augmenting path starts at ${u}: every route ends at a taken node whose owner can't move.` : `With no edges, no augmenting path can start at ${u}.`;
+      frames.push(snap(`${why} ${u} stays unmatched.`, 8, { idle: true }));
     }
   }
   seen = new Set();

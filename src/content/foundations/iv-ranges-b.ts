@@ -468,7 +468,7 @@ while lo < hi:
         hi = mid
 return lo
 `) +
-          "\nThat is 2 questions per halving: at most 2⌈log₂ n⌉. (Ternary search also works on a hill, but it needs more questions per step.)\n\nOther interactive shapes: guessing a hidden number with *higher/lower* answers (binary search on values), finding a hidden permutation with comparisons (a sort that counts comparisons), and finding a marked item with group questions (ask about half the candidates at once).\n\nPitfalls: an off-by-one that loops forever when `lo + 1 == hi`, asking for `mid + 1` past the end, and spending questions on things you already know.",
+          "\nThat is 2 questions per halving: at most 2⌈log₂ n⌉. (Ternary search also works on a hill, but each pair of questions only rules out a third of the hill, so it needs more of them.)\n\nOther interactive shapes: guessing a hidden number with *higher/lower* answers (binary search on values), finding a hidden permutation with comparisons (a sort that counts comparisons), and finding a marked item with group questions (ask about half the candidates at once).\n\nPitfalls: an off-by-one that loops forever when `lo + 1 == hi`, asking for `mid + 1` past the end, and spending questions on things you already know.",
       },
       {
         kind: "question",

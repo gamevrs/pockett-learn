@@ -103,4 +103,6 @@ export default function test(t: VizTestKit) {
       t.equal((q.answer as string[])[0].split(", ").map(Number), reference(t, array, k, false, 1).firstAfter, `after-first answer for ${array}`);
     }
   }
+
+  t.check(!t.run(t.init("24"), "select", { k: 1 }).frames.some((f) => f.note.includes("Every other value")), "a range of one value has no other values");
 }

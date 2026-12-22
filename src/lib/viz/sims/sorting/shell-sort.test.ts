@@ -114,4 +114,22 @@ export default function test(t: VizTestKit) {
     }
     for (const q of t.questions("first-pass-shifts", d, 40)) t.equal(q.answer, reference((q.data as { array: number[] }).array, "shell").passMoves[0], "first-pass shifts answer");
   }
+
+  for (const q of t.questions("gaps", 3, 10)) t.check(q.prompt.includes("every term below n"), "gaps states where Knuth's and Hibbard's sequences stop");
+  // the preset must do what its label says, whichever gaps are picked
+  const swapPreset = t.sim.input.presets!.find((p) => p.label === "Equal values swap order")!;
+  for (const scheme of ["shell", "knuth", "hibbard"] as const) {
+    const tags = t.run(t.init(swapPreset.text), "sort", { gaps: scheme }).frames.at(-1)!.grid![0];
+    t.check(tags.indexOf("4b") < tags.indexOf("4a"), `the equal 4s change order (${scheme})`);
+  }
+  // pass notes: no "earlier passes" on a first pass, and only indexes the array has
+  t.check(!t.run(t.init("4, 9, 4"), "sort").frames.some((f) => f.note.includes("earlier passes")), "a single gap-1 pass has no earlier passes");
+  for (const n of [5, 8, 10, 13]) {
+    const text = Array.from({ length: n }, (_, i) => n - i).join(", ");
+    for (const scheme of ["shell", "knuth", "hibbard"] as const)
+      for (const f of t.run(t.init(text), "sort", { gaps: scheme }).frames) {
+        const listed = /\(indexes ([^)]*)\)/.exec(f.note)?.[1];
+        if (listed) t.check(listed.match(/\d+/g)!.every((i) => Number(i) < n), `gap note lists real indexes (${scheme}, n = ${n}): ${listed}`);
+      }
+  }
 }

@@ -167,11 +167,12 @@ function unionFrames(s: UfState, a: string, b: string, frames: VizFrame[], lines
   const what = s.by === "rank" ? "rank" : "size";
   const why = tie
     ? `${ra} and ${rb} have the same ${what} (${kw}), so by the tie rule ${loser} goes under ${winner}.`
-    : `${winner} has ${what} ${kw}, ${loser} has ${kl}: the ${s.by === "rank" ? "lower rank" : "smaller set"} goes under, so ${loser} joins ${winner}${s.by === "rank" ? " and the tree gets no taller" : ""}.`;
+    : `${winner} has ${what} ${kw}, ${loser} has ${kl}: the ${s.by === "rank" ? "lower rank" : "smaller set"} goes under, so ${loser} joins ${winner}${s.by === "rank" ? ` and ${winner}'s rank stays ${kw}` : ""}.`;
   frames.push(ufFrame(s, why, lines.rule, { edge, compare: [loser], pivot: [winner] }));
   const before = s.rank[winner];
   link(s, winner, loser);
-  const grew = s.rank[winner] > before ? ` ${winner}'s rank grows to ${s.rank[winner]}.` : "";
+  // sizes decide in size mode, so the rank kept behind the scenes isn't part of the story there
+  const grew = s.by === "rank" && s.rank[winner] > before ? ` ${winner}'s rank grows to ${s.rank[winner]}.` : "";
   frames.push(ufFrame(s, `${loser} now points at ${winner}: one set of ${s.size[winner]}.${grew}`, grew && lines.grow ? lines.grow : lines.link, { edge, swap: [loser], pivot: [winner] }));
   return `${loser} under ${winner}`;
 }

@@ -114,7 +114,26 @@ export default function test(t: VizTestKit) {
     }
     const cmp = t.run(state, "compare");
     t.check(cmp.result?.startsWith(`optimal ${opt}, NN ${len(pts, greedy(pts, pts[0]))},`), `compare on ${text}: ${cmp.result}`);
+    // "within N%" is a true bound, and only a tour equal to the best is said to match it
+    const [, , twoOpt] = /NN (\d+), 2-opt (\d+)$/.exec(cmp.result ?? "")!.map(Number);
+    const said = /lands within (\d+)%/.exec(cmp.frames.at(-1)!.note ?? "");
+    t.check(said ? twoOpt > opt && twoOpt <= opt * (1 + Number(said[1]) / 100) + 1e-9 : twoOpt === opt && cmp.frames.at(-1)!.note?.includes("matches the best"), `compare's bound on ${text}: ${cmp.frames.at(-1)!.note}`);
   }
+
+  // the preset where nearest neighbour goes wrong: its tour crosses itself, and 2-opt undoes the crossing
+  const wrong = t.init(t.sim.input.presets.find((p) => p.label === "Nearest neighbour goes wrong")!.text) as { points: P[] };
+  const side = (a: P, b: P, c: P) => Math.sign((b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x));
+  const crossings = (tour: P[]) => {
+    let k = 0;
+    const at = (i: number) => tour[i % tour.length];
+    for (let i = 0; i < tour.length; i++)
+      for (let j = i + 2; j < tour.length; j++) if (side(at(i), at(i + 1), at(j)) * side(at(i), at(i + 1), at(j + 1)) < 0 && side(at(j), at(j + 1), at(i)) * side(at(j), at(j + 1), at(i + 1)) < 0) k++;
+    return k;
+  };
+  const fix = t.run(wrong, "heuristic");
+  const tourAt = (line: number) => String(fix.frames.filter((f) => f.line === line).at(-1)!.vars!.tour).split(" ").map((id) => wrong.points.find((p) => p.id === id)!);
+  t.equal([crossings(tourAt(4)), crossings(tourAt(8))], [1, 0], "2-opt removes the crossing in the preset");
+  t.equal(t.run(wrong, "compare").result, "optimal 258, NN 328, 2-opt 258", "nearest neighbour is worse than the best in the preset");
 
   for (const d of [1, 2, 3] as const) {
     for (const q of t.questions("best-tour", d, 40)) t.equal(q.answer, optimum(fromPlain((q.data as { points: number[][] }).points)), "best-tour = permutation optimum");

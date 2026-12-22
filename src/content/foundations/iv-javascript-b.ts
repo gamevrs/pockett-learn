@@ -316,7 +316,7 @@ off();                            // unsubscribe
         body:
           "Write a class `Emitter` with:\n\n" +
           "- `on(event, fn)`: subscribe; returns a function that unsubscribes this listener.\n" +
-          "- `off(event, fn)`: unsubscribe `fn` from `event` (do nothing if it is not there).\n" +
+          "- `off(event, fn)`: unsubscribe `fn` from `event`, also when it was added with `once` (do nothing if it is not there).\n" +
           "- `once(event, fn)`: like `on`, but `fn` runs at most once; also returns an unsubscribe function.\n" +
           "- `emit(event, ...args)`: call the event's listeners in subscription order with `args`; return `true` if there were any listeners, else `false`.\n\n" +
           "A listener that unsubscribes (itself or another) during an `emit` must not change which listeners that same `emit` calls.",
@@ -356,7 +356,7 @@ off();                            // unsubscribe
   off(event, fn) {
     const list = this.listeners.get(event);
     if (!list) return;
-    const i = list.indexOf(fn);
+    const i = list.findIndex((f) => f === fn || f.original === fn);
     if (i !== -1) list.splice(i, 1);
   }
 
@@ -365,6 +365,7 @@ off();                            // unsubscribe
       this.off(event, wrapper);
       fn(...args);
     };
+    wrapper.original = fn; // so off(event, fn) can find it
     return this.on(event, wrapper);
   }
 
@@ -393,7 +394,7 @@ off();                            // unsubscribe
             id: "t3",
             description: "once runs once",
             assertionCode:
-              'const e = new Emitter();\nconst log = [];\ne.once("ready", (v) => log.push("first " + v));\ne.on("ready", (v) => log.push("always " + v));\nconst cancel = e.once("ready", () => log.push("never"));\ncancel();\ne.emit("ready", 1);\ne.emit("ready", 2);\nassertEqual(log, ["first 1", "always 1", "always 2"], "A once listener runs on the first emit only; a cancelled once never runs");',
+              'const e = new Emitter();\nconst log = [];\ne.once("ready", (v) => log.push("first " + v));\ne.on("ready", (v) => log.push("always " + v));\nconst cancel = e.once("ready", () => log.push("never"));\ncancel();\ne.emit("ready", 1);\ne.emit("ready", 2);\nassertEqual(log, ["first 1", "always 1", "always 2"], "A once listener runs on the first emit only; a cancelled once never runs");\nlet hits = 0;\nconst hit = () => hits++;\ne.once("done", hit);\ne.off("done", hit);\ne.emit("done");\nassertEqual(hits, 0, "off(event, fn) must also remove a listener added with once: remember the original function on the wrapper");',
           },
           {
             id: "t4",
@@ -402,7 +403,7 @@ off();                            // unsubscribe
               'const e = new Emitter();\nconst log = [];\nconst stop = e.on("go", () => { log.push("a"); stop(); });\ne.on("go", () => log.push("b"));\ne.on("go", () => log.push("c"));\ne.emit("go");\ne.emit("go");\nassertEqual(log, ["a", "b", "c", "b", "c"], "a removes itself during the first emit; b and c must still run that time");',
           },
         ],
-        hints: ["Store an array per event in the Map; `on` pushes and returns `() => this.off(event, fn)`.", "For `once`, subscribe a wrapper that calls `off` on itself before calling `fn`. In `emit`, loop over `[...list]`."],
+        hints: ["Store an array per event in the Map; `on` pushes and returns `() => this.off(event, fn)`.", "For `once`, subscribe a wrapper that calls `off` on itself before calling `fn`, and store `fn` on the wrapper so `off(event, fn)` can match it. In `emit`, loop over `[...list]`."],
       },
       {
         kind: "recap",
@@ -706,7 +707,7 @@ copy.self === copy;            // true: the cycle is copied, not followed foreve
           {
             id: "t2",
             description: "shapes and key counts",
-            assertionCode: 'assertEqual(deepEqual([1, [2, 3]], [1, [2, 3]]), true, "Nested arrays with the same items are equal");\nassertEqual(deepEqual([1, 2], { 0: 1, 1: 2 }), false, "An array never equals a plain object");\nassertEqual(deepEqual({ a: 1 }, { a: 1, b: undefined }), false, "A missing key is not the same as a key set to undefined");\nassertEqual(deepEqual({ a: 1, b: 2 }, { b: 2, a: 1 }), true, "Key order does not matter");',
+            assertionCode: 'assertEqual(deepEqual([1, [2, 3]], [1, [2, 3]]), true, "Nested arrays with the same items are equal");\nassertEqual(deepEqual([1, 2], { 0: 1, 1: 2 }), false, "An array never equals a plain object");\nassertEqual(deepEqual({ a: 1 }, { a: 1, b: undefined }), false, "A missing key is not the same as a key set to undefined");\nassertEqual(deepEqual({ a: undefined }, { b: undefined }), false, "Same number of keys, but different keys: check that each key exists on both sides");\nassertEqual(deepEqual({ a: 1, b: 2 }, { b: 2, a: 1 }), true, "Key order does not matter");',
           },
           { id: "t3", description: "NaN and Dates", assertionCode: 'assertEqual(deepEqual(NaN, NaN), true, "Treat NaN as equal to NaN");\nassertEqual(deepEqual({ v: NaN }, { v: NaN }), true, "...also inside objects");\nassertEqual(deepEqual(new Date(5), new Date(5)), true, "Dates with the same time are equal");\nassertEqual(deepEqual(new Date(5), new Date(6)), false, "Different times are not");\nassertEqual(deepEqual(new Date(5), {}), false, "A Date is not a plain object");' },
           { id: "t4", description: "null and mixed types", assertionCode: 'assertEqual(deepEqual({ a: null }, { a: null }), true, "null equals null");\nassertEqual(deepEqual(null, {}), false, "null is not an empty object");\nassertEqual(deepEqual({ a: {} }, { a: null }), false, "...even nested");\nassertEqual(deepEqual(1, "1"), false, "A number is not a string");' },
@@ -727,10 +728,11 @@ copy.self === copy;            // true: the cycle is copied, not followed foreve
 `,
         solution: `function deepClone(value, seen = new WeakMap()) {
   if (typeof value !== "object" || value === null) return value;
-  if (value instanceof Date) return new Date(value.getTime());
   if (seen.has(value)) return seen.get(value);
-  const copy = Array.isArray(value) ? [] : {};
+  const isDate = value instanceof Date;
+  const copy = isDate ? new Date(value.getTime()) : Array.isArray(value) ? [] : {};
   seen.set(value, copy); // before recursing, so cycles find it
+  if (isDate) return copy;
   for (const key of Object.keys(value)) copy[key] = deepClone(value[key], seen);
   return copy;
 }
@@ -745,11 +747,11 @@ copy.self === copy;            // true: the cycle is copied, not followed foreve
           {
             id: "t3",
             description: "cycles and shared references",
-            assertionCode: 'const node = { name: "root" };\nnode.self = node;\nconst c = deepClone(node);\nassert(c !== node, "The clone is a new object");\nassert(c.self === c, "A cycle in the original becomes a cycle in the copy");\nconst shared = { x: 1 };\nconst pair = deepClone({ left: shared, right: shared });\nassert(pair.left === pair.right, "An object used twice is copied once and used twice");\nassert(pair.left !== shared, "...and it is a copy");',
+            assertionCode: 'const node = { name: "root" };\nnode.self = node;\nconst c = deepClone(node);\nassert(c !== node, "The clone is a new object");\nassert(c.self === c, "A cycle in the original becomes a cycle in the copy");\nconst shared = { x: 1 };\nconst pair = deepClone({ left: shared, right: shared });\nassert(pair.left === pair.right, "An object used twice is copied once and used twice");\nassert(pair.left !== shared, "...and it is a copy");\nconst day = new Date(1234);\nconst trip = deepClone({ start: day, end: day });\nassert(trip.start === trip.end && trip.start !== day, "A Date used twice is also copied once: put its copy in the WeakMap too");',
           },
           { id: "t4", description: "primitives pass through", assertionCode: 'assertEqual([deepClone(5), deepClone("s"), deepClone(null), deepClone(undefined), deepClone(true)], [5, "s", null, undefined, true], "Primitives come back unchanged");\nconst arr = [1, [2]];\nconst c = deepClone(arr);\nassert(c !== arr && c[1] !== arr[1], "An array is copied, nested arrays too");' },
         ],
-        hints: ["Return primitives and copy Dates first; then look the object up in `seen` before copying it.", "Create the empty copy and put it in `seen` **before** you recurse into its keys, so a cycle finds the copy in progress."],
+        hints: ["Return primitives first; then look the object up in `seen` before copying it. Dates go into `seen` too.", "Create the empty copy and put it in `seen` **before** you recurse into its keys, so a cycle finds the copy in progress."],
       },
       {
         kind: "recap",
@@ -887,7 +889,7 @@ function flatten(arr, depth = 1) {
         body:
           "Write two functions:\n\n" +
           "- `groupBy(items, key)`: a plain object mapping each key to the array of items with that key, in their original order. `key` is a function `(item) => key`, or a **string** naming a property.\n" +
-          "- `get(obj, path, fallback)`: follow a path like `\"order.items[0].sku\"` (dots, and `[n]` for array indexes). Return the value found, or `fallback` if any step is missing (`undefined` or `null` on the way). A value of `0`, `\"\"` or `false` counts as found.",
+          "- `get(obj, path, fallback)`: follow a path like `\"order.items[0].sku\"` (dots, and `[n]` for array indexes). Return the value found, or `fallback` if it is `undefined` or the path breaks off (`undefined` or `null` on the way). A final value of `0`, `\"\"`, `false` or `null` counts as found.",
         language: "javascript",
         starter: `function groupBy(items, key) {
   return {};
@@ -932,7 +934,7 @@ function get(obj, path, fallback) {
           {
             id: "t3",
             description: "get follows a path",
-            assertionCode: 'const data = { order: { items: [{ sku: "x1", qty: 0 }], note: "" } };\nassertEqual(get(data, "order.items[0].sku"), "x1", "Dots and [n] indexes");\nassertEqual(get(data, "order.items.0.sku"), "x1", "A plain number step works as an index too");\nassertEqual(get(data, "order.items[0].qty", 5), 0, "0 is a real value, not missing");\nassertEqual(get(data, "order.note", "none"), "", "So is the empty string");',
+            assertionCode: 'const data = { order: { items: [{ sku: "x1", qty: 0 }], note: "" } };\nassertEqual(get(data, "order.items[0].sku"), "x1", "Dots and [n] indexes");\nassertEqual(get(data, "order.items.0.sku"), "x1", "A plain number step works as an index too");\nassertEqual(get(data, "order.items[0].qty", 5), 0, "0 is a real value, not missing");\nassertEqual(get(data, "order.note", "none"), "", "So is the empty string");\nassertEqual(get({ owner: null }, "owner", "none"), null, "A null at the end of the path is a stored value, so it is found");',
           },
           {
             id: "t4",
@@ -948,7 +950,7 @@ function get(obj, path, fallback) {
           "`chunk` steps by `size` with `slice`; the last group may be shorter.",
           "`flatten` recurses with `depth - 1` and copies arrays whole at depth 0; `Infinity` opens everything.",
           "`groupBy` builds an object of arrays in input order; accept a function or a property name.",
-          "`get` walks a path step by step and falls back only on `undefined` or `null`, never on `0` or `\"\"`.",
+          "`get` walks a path step by step and falls back only when a step is missing, never on a stored `0`, `\"\"` or `null`.",
           "Python's `itertools.groupby` only merges neighbours; sort first or use a dict of lists.",
         ],
       },

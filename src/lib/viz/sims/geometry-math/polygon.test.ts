@@ -123,6 +123,7 @@ export default function test(t: VizTestKit) {
     // convexity
     const conv = t.run({ points: pts }, "convex");
     t.check(conv.result === (isConvex(pts) && isSimple(pts) ? "convex" : "not convex"), `convex verdict of ${txt}: ${conv.result}`);
+    if (fanArea2(pts) === 0) t.check(conv.frames.every((f) => !f.note?.includes("same way as the polygon")), `with zero area no corner turns "the same way as the polygon" (${txt})`);
     t.check(!isSimple(pts) || isConvex(pts) === (conv.result === "convex"), `for simple polygons the supporting-line test agrees (${txt})`);
     // point in polygon: random points, the corners, edge midpoints and points level with corners
     const r = t.rng(3000 + k);
@@ -145,6 +146,12 @@ export default function test(t: VizTestKit) {
     }
   }
   t.check(t.run(t.init("10 10, 90 90, 90 10, 10 90"), "convex").result === "not convex", "the bow tie is not convex");
+  t.check(!t.run(t.init("0 100, 50 100, 100 99"), "inside").error, "the default Q stays on the grid for a polygon along the top edge");
+  for (const x of [50, 99, 100]) {
+    const ray = t.run(t.init("10 10, 100 10, 100 90, 10 90"), "inside", { x, y: 95 }).frames[0].graph!.nodes!;
+    const end = ray.find((p) => p.id === "∞");
+    t.check(x === 100 ? !end : end!.x === 100, `the ray from x = ${x} runs right to the edge of the grid, or isn't drawn`);
+  }
   t.check(t.run(t.init("50 95, 22 10, 95 63, 5 63, 78 10"), "convex").result === "not convex", "the star (all turns one way) is not convex");
   t.check(t.run(t.init("30 10, 70 10, 90 50, 70 90, 30 90, 10 50"), "convex").result === "convex", "the hexagon is convex");
 

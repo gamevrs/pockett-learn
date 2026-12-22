@@ -258,7 +258,7 @@ count_groups(3, [])                 # 3
     return groups
 `,
         tests: [
-          { id: "t1", description: "three groups", assertionCode: `_r = count_groups(8, [(0, 1), (1, 2), (3, 4), (5, 6), (6, 7), (7, 5)])\nassert _r == 3, f"expected 3 groups ({{0,1,2}}, {{3,4}}, {{5,6,7}}), got {_r}"` },
+          { id: "t1", description: "three groups", assertionCode: `_r = count_groups(8, [(0, 1), (1, 2), (3, 4), (5, 6), (6, 7), (7, 5)])\nassert _r == 3, f"expected 3 groups ({{0,1,2}}, {{3,4}}, {{5,6,7}}), got {_r}"\n_r = count_groups(3, [(2, 0), (1, 2)])\nassert _r == 1, f"links go both ways, whichever person is written first: 0, 1 and 2 are one group, got {_r}"` },
           { id: "t2", description: "nobody linked: everyone alone", assertionCode: `_r = count_groups(4, [])\nassert _r == 4, f"with no links each of the 4 people is a group, got {_r}"\n_r = count_groups(0, [])\nassert _r == 0, f"no people means no groups, got {_r}"` },
           { id: "t3", description: "repeated links and a self-link", assertionCode: `_r = count_groups(3, [(0, 1), (1, 0), (0, 1), (2, 2)])\nassert _r == 2, f"duplicate links and a person linked to themself change nothing: expected 2, got {_r}"` },
           { id: "t4", description: "a chain of 20,000 people", assertionCode: `_n = 20000\n_r = count_groups(_n, [(i, i + 1) for i in range(_n - 1)])\nassert _r == 1, f"a single long chain is one group, got {_r}"` },
@@ -293,7 +293,7 @@ count_groups(3, [])                 # 3
     return len(seen) == n
 `,
         tests: [
-          { id: "t1", description: "a real tree", assertionCode: `_r = is_tree(5, [(0, 1), (0, 2), (2, 3), (2, 4)])\nassert _r is True, f"4 links joining all 5 offices with no loop is a tree, got {_r}"` },
+          { id: "t1", description: "a real tree", assertionCode: `_r = is_tree(5, [(0, 1), (0, 2), (2, 3), (2, 4)])\nassert _r is True, f"4 links joining all 5 offices with no loop is a tree, got {_r}"\n_r = is_tree(3, [(1, 0), (2, 1)])\nassert _r is True, f"links go both ways, whichever office is written first: 0-1-2 is a tree, got {_r}"` },
           { id: "t2", description: "right count, but a loop and a lonely office", assertionCode: `_r = is_tree(4, [(0, 1), (1, 2), (2, 0)])\nassert _r is False, f"0-1-2 form a loop and office 3 is cut off: not a tree, got {_r}"` },
           { id: "t3", description: "one office, no links", assertionCode: `_r = is_tree(1, [])\nassert _r is True, f"a single office is a tree, got {_r}"` },
           { id: "t4", description: "connected, but one link too many", assertionCode: `_r = is_tree(3, [(0, 1), (1, 2), (2, 0)])\nassert _r is False, f"3 links on 3 offices must make a loop, got {_r}"` },
@@ -518,7 +518,7 @@ def finish_time(durations, deps):
           { id: "t1", description: "the diamond from the example", assertionCode: `_r = finish_time([3, 2, 4, 1], [(0, 1), (0, 2), (1, 3), (2, 3)])\nassert _r == 8, f"task 3 waits for the slower branch (0 then 2, ending at 7), so 8; got {_r}"` },
           { id: "t2", description: "independent tasks run side by side", assertionCode: `_r = finish_time([5, 1, 2], [])\nassert _r == 5, f"with no deps everything runs at once: the longest task decides, 5; got {_r}"` },
           { id: "t3", description: "no tasks at all", assertionCode: `_r = finish_time([], [])\nassert _r == 0, f"no tasks finish at hour 0, got {_r}"` },
-          { id: "t4", description: "a task with two prerequisites", assertionCode: `_r = finish_time([2, 3, 1, 4, 2], [(0, 2), (1, 2), (2, 3), (1, 4)])\nassert _r == 8, f"task 2 starts at 3 (after task 1), ends at 4; task 3 ends at 8. Got {_r}"` },
+          { id: "t4", description: "a task with two prerequisites", assertionCode: `_r = finish_time([2, 3, 1, 4, 2], [(0, 2), (1, 2), (2, 3), (1, 4)])\nassert _r == 8, f"task 2 starts at 3 (after task 1), ends at 4; task 3 ends at 8. Got {_r}"\n_r = finish_time([5, 1, 1], [(0, 2), (1, 2)])\nassert _r == 6, f"task 2 waits for task 0 (ends at 5), even though task 1 (ends at 1) is handled later: expected 6, got {_r}. Keep the latest end time, don't overwrite it"` },
         ],
         hints: ["Keep `start[v]`: the latest end time of any prerequisite seen so far. When you pop `u`, its end is `start[u] + durations[u]`.", "The answer is the largest end time of any task, not the end time of the last task popped."],
       },
@@ -828,11 +828,11 @@ groups_after_each(4, [(0, 1), (2, 3), (1, 0), (1, 2)])   # [3, 2, 2, 1]
           feedback: {
             0: "`heapq` handles negative numbers fine.",
             1: "Visiting twice isn't the problem; trusting the first result is.",
-            3: "It stops; it just may stop with a wrong distance.",
+            3: "One negative edge doesn't cause a loop. Only a cycle with a negative total can keep getting cheaper forever.",
           },
           hint: "What does Dijkstra assume about a node the moment it pops it?",
         },
-        explanation: "Dijkstra treats a popped node as final. With a negative edge, a route found later (going further, then down the negative edge) could be cheaper. Use **Bellman-Ford** instead.",
+        explanation: "Dijkstra treats a popped node as final. With a negative edge, a route found later (going further, then down the negative edge) could be cheaper. A heap version that pushes a node again whenever it gets cheaper can repair this, but it may redo a lot of work and never stops on a negative cycle. Use **Bellman-Ford** instead.",
       },
       {
         kind: "explain",
@@ -884,7 +884,7 @@ for _ in range(n - 1):
         if dist[u] + w < dist[v]:
             dist[v] = ___`,
           answers: [["n - 1"], ["dist[u] + w", "w + dist[u]"]],
-          options: ["n - 1", "n", "len(edges)", "dist[u] + w", "dist[v] + w", "w"],
+          options: ["n - 1", "n - 2", "n // 2", "dist[u] + w", "dist[v] + w", "w"],
           hint: "A shortest path without a negative cycle uses at most n - 1 edges. Relaxing means taking the cheaper route through u.",
         },
         explanation: "Each round fixes at least one more edge of every shortest path, and such a path has at most `n - 1` edges, so `n - 1` rounds are enough. Relaxing sets `dist[v] = dist[u] + w` whenever going through u is cheaper.",

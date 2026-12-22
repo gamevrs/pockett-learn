@@ -328,7 +328,7 @@ export default defineSim<State, VizGraph>({
         };
         return {
           kind: "pick",
-          prompt: "Which node does Dijkstra settle next? Tap it.",
+          prompt: "Which node does Dijkstra settle next? Equal distances go in name order. Tap it.",
           answer: next,
           explanation: staleTop
             ? `The smallest entry, ${queue[0].d}:${queue[0].v}, is stale: ${queue[0].v} is already settled, so it is skipped. The smallest live entry is for ${next}, so ${next} is settled next at ${mid.dist[next]}.`

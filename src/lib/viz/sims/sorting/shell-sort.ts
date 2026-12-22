@@ -73,6 +73,17 @@ export function shellTrace(input: number[], scheme: Scheme) {
   return { sorted: a, gaps, afterPass, shiftsPerPass, comparisons, shifts };
 }
 
+/** The first chains of a gap pass as index lists, e.g. "0, 5; 1, 6; ..." (only chains with 2 or more values). */
+function chainText(n: number, gap: number): string {
+  const chains = Math.min(gap, n - gap);
+  const one = (start: number) => {
+    const idx: number[] = [];
+    for (let i = start; i < n; i += gap) idx.push(i);
+    return `${idx.slice(0, 3).join(", ")}${idx.length > 3 ? ", ..." : ""}`;
+  };
+  return `${range(0, Math.min(2, chains)).map(one).join("; ")}${chains > 2 ? "; ..." : ""}`;
+}
+
 function sortFrames(input: number[], scheme: Scheme) {
   const n = input.length;
   const a: (number | null)[] = input.slice();
@@ -96,7 +107,12 @@ function sortFrames(input: number[], scheme: Scheme) {
     push({
       line: 1,
       vars: { gap, key: "–", shifts },
-      note: gap === 1 ? "Gap 1: a plain insertion sort. The earlier passes left the values close to their places, so few shifts remain." : `Gap ${gap}: sort each chain of values ${gap} apart (indexes 0, ${gap}, ${2 * gap}, ...; 1, ${gap + 1}, ...) on its own.`,
+      note:
+        gap > 1
+          ? `Gap ${gap}: sort each chain of values ${gap} apart (indexes ${chainText(n, gap)}) on its own.`
+          : gaps.length > 1
+            ? "Gap 1: a plain insertion sort. The earlier passes left the values close to their places, so few shifts remain."
+            : `Gap 1: a plain insertion sort. With only ${n} values it is the only pass.`,
     });
     for (let i = gap; i < n; i++) {
       const key = a[i] as number;
@@ -165,7 +181,7 @@ export default defineSim<State, number[]>({
       { label: "Random-looking", text: "62, 18, 83, 9, 47, 25, 71, 3, 56, 34" },
       { label: "Reversed", text: "90, 80, 70, 60, 50, 40, 30, 20, 10" },
       { label: "Already sorted", text: "5, 12, 19, 26, 33, 40, 47, 54" },
-      { label: "Equal values swap order", text: "4, 9, 6, 2, 7, 4, 1, 8" },
+      { label: "Equal values swap order", text: "4, 9, 6, 8, 2, 4, 1, 7" },
       { label: "One value", text: "50" },
       { label: "Empty", text: "" },
     ],
@@ -178,7 +194,7 @@ export default defineSim<State, number[]>({
           array: s.values.slice(),
           bars: true,
           ...(new Set(s.values).size < s.values.length ? { grid: [["tags", ...tagValues(s.values)]] } : {}),
-          note: `${plural(s.values.length, "value")}, not sorted yet. Pick a gap sequence and press Sort.`,
+          note: `${plural(s.values.length, "value")}. Pick a gap sequence and press Sort.`,
         },
   snapshot: (s) => s.values,
   ops: [
@@ -229,7 +245,7 @@ export default defineSim<State, number[]>({
         const name = scheme === "shell" ? "Shell's halving" : scheme === "knuth" ? "Knuth's" : "Hibbard's";
         return {
           kind: "text",
-          prompt: `Which gaps does ${name} sequence use for n = ${n}? Type them largest first.`,
+          prompt: `Which gaps does ${name} sequence use for n = ${n}${scheme === "shell" ? "" : ", taking every term below n"}? Type them largest first.`,
           answer: [list(gaps), gaps.join(" ")],
           explanation: `${name} sequence: ${SCHEME_RULE[scheme]}. For n = ${n} that gives ${list(gaps)}. Every sequence ends with 1, so the last pass is a full insertion sort.`,
           data: { scheme, n },

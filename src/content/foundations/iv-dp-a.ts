@@ -63,7 +63,7 @@ def ways(n):
         return 1
     return ways(n - 1) + ways(n - 2)
 `) +
-          "\nIt is correct, but slow. `ways(5)` calls `ways(3)` twice and `ways(2)` three times, and the repeats double with every extra step: about **O(2ⁿ)** calls.\n\n**Memoization** fixes it: keep a dictionary of answers you have already worked out (the **memo**). Before doing any work, look the argument up. After working something out, store it. Each distinct argument is now solved once.\n\n**How to spot it:** a recursive definition where the same arguments come back again and again (**overlapping subproblems**), and phrases like *number of ways*, *minimum cost*, *can you reach*.",
+          "\nIt is correct, but slow. `ways(5)` calls `ways(3)` twice and `ways(2)` three times, and the number of calls grows about 1.6 times with every extra step: **exponential**, with O(2ⁿ) as a simple upper bound.\n\n**Memoization** fixes it: keep a dictionary of answers you have already worked out (the **memo**). Before doing any work, look the argument up. After working something out, store it. Each distinct argument is now solved once.\n\n**How to spot it:** a recursive definition where the same arguments come back again and again (**overlapping subproblems**), and phrases like *number of ways*, *minimum cost*, *can you reach*.",
       },
       {
         kind: "question",
@@ -106,7 +106,7 @@ def ways(n):
           prompt: "Run Fibonacci at least once and step through the calls.",
           hint: "Compare how many calls each run makes. With the memo, each n is worked out once and then read back.",
         },
-        explanation: "Without the memo the tree doubles at every level: 25 calls for n = 6. With it, each value from 0 to n is computed once and every repeat is a lookup, so the calls grow in a straight line with n.",
+        explanation: "Without the memo the calls grow about 1.6 times with each extra n: 25 calls for n = 6. With it, each value from 0 to n is computed once and every repeat is a lookup, so the calls grow in a straight line with n.",
       },
       {
         kind: "question",
@@ -373,7 +373,7 @@ for i in range(2, len(tips)):
 `,
         tests: [
           { id: "t1", description: "no evenings, one evening", assertionCode: `r = (best_tips([]), best_tips([5]))\nassert r == (0, 5), f"best_tips([]) and best_tips([5]) should be (0, 5), got {r}"` },
-          { id: "t2", description: "a mixed week", assertionCode: `r = best_tips([4, 1, 2, 7, 5, 3, 1])\nassert r == 14, f"best_tips([4, 1, 2, 7, 5, 3, 1]) should be 14 (4 + 2 + 5 + ... try the table), got {r}"` },
+          { id: "t2", description: "a mixed week", assertionCode: `r = best_tips([4, 1, 2, 7, 5, 3, 1])\nassert r == 14, f"best_tips([4, 1, 2, 7, 5, 3, 1]) should be 14 (4 + 7 + 3), got {r}"` },
           { id: "t3", description: "every other evening is not enough", assertionCode: `r = best_tips([10, 1, 1, 10, 1, 1, 10])\nassert r == 30, f"best_tips([10, 1, 1, 10, 1, 1, 10]) should be 30 (evenings 0, 3, 6), got {r}: taking all even or all odd evenings is not the rule"` },
           { id: "t4", description: "100,000 evenings", assertionCode: `r = best_tips([1] * 100000)\nassert r == 50000, f"100,000 evenings of 1 should give 50000, got {r}"` },
         ],

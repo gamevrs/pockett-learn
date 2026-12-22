@@ -201,7 +201,7 @@ export default defineSim<State, TextPattern>({
   complexity: [
     { label: "Expected", value: "O(n + m)", note: "With a large prime, spurious hits are rare." },
     { label: "Worst case", value: "O(n·m)", note: "If every window collides, every window is compared letter by letter." },
-    { label: "Each roll", value: "O(1)", note: "One subtraction, one multiplication and one addition, mod q." },
+    { label: "Each roll", value: "O(1)", note: "One subtraction, two multiplications and one addition, mod q, whatever the window's length." },
   ],
   input: textPatternInput({
     maxText: 16,

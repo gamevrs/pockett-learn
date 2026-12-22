@@ -118,4 +118,6 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, Math.ceil(Math.log2(n)), `depth answer for n=${n}`);
     }
   }
+
+  t.check(!t.sim.view(t.init("1, 2, 3")).note?.includes("not sorted"), "the opening note doesn't call a sorted list unsorted");
 }

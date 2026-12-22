@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { chainGraph, freshId, makeNodes, type LNode } from "./_linked.ts";
+import { chainGraph, freshId, makeNodes, ptrValue, type LNode } from "./_linked.ts";
 
 /**
  * Circular singly linked list that stores only `tail`: the last node points back to the first, so head is always
@@ -71,10 +71,10 @@ function cFrame(s: CllState, note: string, o: Look = {}): VizFrame {
   const n = s.ring.length;
   const at = o.at ?? placeAll(s.ring);
   const float = o.float ? [{ node: o.float, ...(n === 0 ? { x: 50, y: 50 } : n <= 2 ? { x: 82, y: 50 } : { x: 50, y: 50 }) }] : undefined;
-  const h = headIdx(s);
+  const ptrs: Record<string, string | null | undefined> = { head: n ? s.ring[headIdx(s)].id : undefined, tail: n ? s.ring[s.tail].id : undefined, ...o.ptrs };
   return {
-    graph: chainGraph({ order: s.ring, at, float, links: o.links ?? ringLinks(s.ring), ptrs: { head: n ? s.ring[h].id : undefined, tail: n ? s.ring[s.tail].id : undefined, ...o.ptrs }, roles: o.roles, activeEdges: o.activeEdges }),
-    vars: { size: n, tail: n ? s.ring[s.tail].value : "null", head: n ? `${s.ring[h].value} (tail.next)` : "null", ...o.vars },
+    graph: chainGraph({ order: s.ring, at, float, links: o.links ?? ringLinks(s.ring), ptrs, roles: o.roles, activeEdges: o.activeEdges }),
+    vars: { size: n, tail: ptrValue(ptrs.tail), head: ptrs.head ? `${ptrValue(ptrs.head)} (tail.next)` : "null", ...o.vars },
     ...(o.line ? { line: o.line } : {}),
     note,
   };
@@ -101,17 +101,17 @@ export function cllRemoveFront(s: CllState): CllState {
 function addFrames(s: CllState, x: number, back: boolean): VizFrame[] {
   const L = back ? { make: 2, self: 3, link: 5, tail: 6, tailMove: 7, size: 8 } : { make: 2, self: 3, link: 5, tail: 6, tailMove: 0, size: 7 };
   const node: LNode = { id: freshId(x, s.ring), value: x };
-  const frames: VizFrame[] = [cFrame(s, `Make a new node holding ${x}. It will go right after the tail, which is also right before the head.`, { float: node, ptrs: { node: node.id }, roles: { swap: [node.id] }, line: L.make })];
+  const frames: VizFrame[] = [cFrame(s, s.ring.length ? `Make a new node holding ${x}. It will go right after the tail, which is also right before the head.` : `Make a new node holding ${x}. The list is empty, so it will be the only node.`, { float: node, ptrs: { node: node.id }, roles: { swap: [node.id] }, line: L.make })];
   const after = cllAdd(s, x, back);
   if (!s.ring.length) {
-    frames.push(cFrame(s, `The list is empty, so ${x} points at itself: it is both first and last.`, { float: node, links: [[node.id, node.id]], ptrs: { node: node.id, tail: node.id }, roles: { swap: [node.id] }, line: L.self }));
+    frames.push(cFrame(s, `The list is empty, so ${x} points at itself: it is both first and last.`, { float: node, links: [[node.id, node.id]], ptrs: { node: node.id, head: node.id, tail: node.id }, roles: { swap: [node.id] }, line: L.self }));
   } else {
     const tail = s.ring[s.tail];
     const head = s.ring[headIdx(s)];
     let links: [string, string][] = [...ringLinks(s.ring), [node.id, head.id]];
     frames.push(cFrame(s, `Point the new node at the head, ${head.value} (tail.next).`, { float: node, links, ptrs: { node: node.id }, roles: { swap: [node.id], compare: [head.id] }, activeEdges: [[node.id, head.id]], line: L.link }));
     links = links.map(([a, b]) => (a === tail.id && b === head.id ? [a, node.id] : [a, b]));
-    frames.push(cFrame(s, `Point the tail, ${tail.value}, at the new node. It now sits between the last node and the first.`, { float: node, links, ptrs: { node: node.id }, roles: { swap: [node.id], compare: [tail.id] }, activeEdges: [[tail.id, node.id]], line: L.tail }));
+    frames.push(cFrame(s, `Point the tail, ${tail.value}, at the new node. It now sits between the last node and the first.`, { float: node, links, ptrs: { node: node.id, head: node.id }, roles: { swap: [node.id], compare: [tail.id] }, activeEdges: [[tail.id, node.id]], line: L.tail }));
     if (back) frames.push(cFrame(s, `For add-at-back, move tail onto the new node. That is the only difference from add-at-front.`, { float: node, links, ptrs: { tail: node.id, head: head.id }, roles: { swap: [node.id] }, line: L.tailMove }));
   }
   frames.push(cFrame(after, `${x} is in. From head: ${loop(fromHead(after))}.`, { roles: { swap: [node.id] }, line: L.size }));
@@ -124,7 +124,7 @@ function removeFrontFrames(s: CllState): VizFrame[] {
   const frames: VizFrame[] = [cFrame(s, `head is tail.next, ${h.value}: that is the node to remove.`, { roles: { removed: [h.id] }, line: 2 })];
   const after = cllRemoveFront(s);
   if (s.ring.length === 1) {
-    frames.push(cFrame(s, `head == tail: ${h.value} is the only node, so the list becomes empty.`, { roles: { removed: [h.id] }, line: 3 }));
+    frames.push(cFrame(s, `head == tail: ${h.value} is the only node, so the list becomes empty.`, { ptrs: { head: undefined, tail: undefined }, roles: { removed: [h.id] }, line: 3 }));
   } else {
     const nx = s.ring[(headIdx(s) + 1) % s.ring.length];
     const links = ringLinks(s.ring).map(([a, b]): [string, string] => (a === tail.id ? [a, nx.id] : [a, b]));
@@ -189,7 +189,7 @@ function eliminateFrames(s: CllState, k: number): { frames: VizFrame[]; state: C
   let prev = tail;
   const out: number[] = [];
   const st = () => ({ ring, tail });
-  const frames: VizFrame[] = [cFrame(st(), `Count round the ring from the head; every ${k}${k === 2 ? "nd" : k === 3 ? "rd" : "th"} node counted is removed, until one is left. prev starts at the tail.`, { at, ptrs: { prev: ring[prev].id }, line: 2, vars: { out: "-" } })];
+  const frames: VizFrame[] = [cFrame(st(), `Count round the ring from the head; every ${k === 1 ? "" : `${ordinal(k)} `}node counted is removed, until one is left. prev starts at the tail.`, { at, ptrs: { prev: ring[prev].id }, line: 2, vars: { out: "-" } })];
   while (ring.length > 1) {
     for (let c = 1; c < k; c++) {
       const from = ring[prev];
@@ -201,7 +201,7 @@ function eliminateFrames(s: CllState, k: number): { frames: VizFrame[]; state: C
     frames.push(cFrame(st(), `Count ${k} lands on ${gone.value}: it is out.`, { at, ptrs: { prev: ring[prev].id, gone: gone.id }, roles: { removed: [gone.id], compare: [ring[prev].id] }, line: 5, vars: { out: out.join(" ") || "-" } }));
     const nx = ring[(g + 1) % ring.length];
     const links = ringLinks(ring).map(([a, b]): [string, string] => (a === ring[prev].id ? [a, nx.id] : [a, b]));
-    frames.push(cFrame(st(), nx.id === ring[prev].id ? `Point ${nx.value} past ${gone.value} back to itself: it is the last one left.` : `Point ${ring[prev].value} past ${gone.value} to ${nx.value}. Counting carries on from ${nx.value}.`, { at, links, ptrs: { prev: ring[prev].id, gone: gone.id }, roles: { removed: [gone.id], swap: [ring[prev].id] }, activeEdges: [[ring[prev].id, nx.id]], line: 6, vars: { out: out.join(" ") || "-" } }));
+    frames.push(cFrame(st(), nx.id === ring[prev].id ? `Point ${nx.value} past ${gone.value} back to itself: it is the last one left.` : `Point ${ring[prev].value} past ${gone.value} to ${nx.value}. Counting carries on from ${nx.value}.`, { at, links, ptrs: { prev: ring[prev].id, gone: gone.id, ...(prev === tail ? { head: nx.id } : {}) }, roles: { removed: [gone.id], swap: [ring[prev].id] }, activeEdges: [[ring[prev].id, nx.id]], line: 6, vars: { out: out.join(" ") || "-" } }));
     out.push(gone.value);
     const wasTail = g === tail;
     if (wasTail) tail = prev;

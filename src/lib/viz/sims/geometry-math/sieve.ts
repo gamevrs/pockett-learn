@@ -67,7 +67,7 @@ function sieveFrames(n: number, fromSquare: boolean, cols: number): { frames: Vi
       note,
     };
   };
-  frames.push(snap(`Write 1 to ${n}. 1 is not prime, so it starts crossed out (grey). Every other number is unmarked until the scan reaches it.`, 1, null, null));
+  frames.push(snap(`Write 1 to ${n}. 1 is not prime, so it starts crossed out (grey). Every other number starts unmarked.`, 1, null, null));
   let p = 2;
   for (; p * p <= n; p++) {
     if (crossed.has(p)) {
@@ -98,9 +98,15 @@ function sieveFrames(n: number, fromSquare: boolean, cols: number): { frames: Vi
   }
   const left = [];
   for (let v = 2; v <= n; v++) if (!crossed.has(v)) left.push(v);
-  frames.push(snap(`${p}² = ${p * p} > ${n}, so stop: a composite number up to ${n} has a prime factor of at most √${n} ≈ ${Math.floor(Math.sqrt(n))}, so it is crossed out by now.`, 2, null, null));
+  frames.push(snap(`${p}² = ${p * p} > ${n}, so stop: a composite number up to ${n} has a prime factor of at most ${rootText(n)}, so it is crossed out by now.`, 2, null, null));
   frames.push(snap(`Every number still unmarked is prime: ${left.length} primes up to ${n}, found with ${crossings} crossings.`, 7, null, null, { final: true }));
   return { frames, primes: left, crossings };
+}
+
+/** √n as text: exact for a square, else marked as rounded down. */
+function rootText(n: number): string {
+  const r = Math.floor(Math.sqrt(n));
+  return r * r === n ? `√${n} = ${r}` : `√${n} (${r} rounded down)`;
 }
 
 function trialFrames(x: number): { frames: VizFrame[]; factor: number } {
@@ -126,7 +132,7 @@ function trialFrames(x: number): { frames: VizFrame[]; factor: number } {
   frames.push(
     base(
       { roles: { sorted: cands.map((_, k) => k) }, vars: { x, d: "–" } },
-      `No d up to √${x} ≈ ${Math.floor(Math.sqrt(x))} divides ${x}, so ${x} is prime after ${cands.length} division${cands.length === 1 ? "" : "s"}.`,
+      `No d up to ${rootText(x)} divides ${x}, so ${x} is prime after ${cands.length} division${cands.length === 1 ? "" : "s"}.`,
       3,
     ),
   );
@@ -277,11 +283,14 @@ export default defineSim<State, number[]>({
         const p = difficulty === 1 ? rng.pick([2, 3]) : rng.pick([3, 5, 7]);
         const n = rng.int(p * p + p, difficulty === 1 ? 60 : 120);
         const count = Math.floor((n - p * p) / p) + 1;
+        const crossed = Array.from({ length: count }, (_, k) => p * p + k * p);
+        const last = crossed[count - 1];
+        const shown = count <= 4 ? crossed.join(", ") : `${crossed.slice(0, 3).join(", ")}, … up to ${last}, the last multiple of ${p} at most ${n}`;
         return {
           kind: "number",
           prompt: `The sieve runs up to ${n} and each prime starts at its square. How many numbers does the prime **${p}** cross out (repeats included)?`,
           answer: count,
-          explanation: `${p} crosses ${p * p}, ${p * p + p}, ${p * p + 2 * p}, … up to the last multiple of ${p} at most ${n}, which is ${p * p + (count - 1) * p}: (${p * p + (count - 1) * p} − ${p * p}) / ${p} + 1 = ${count}.`,
+          explanation: `${p} crosses ${shown}: (${last} − ${p * p}) / ${p} + 1 = ${count}.`,
           data: { n, p },
         };
       },

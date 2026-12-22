@@ -342,7 +342,9 @@ function memoFrames(fn: FnId, args: Args): { frames: VizFrame[]; value: number; 
     snap(
       saved
         ? `${rootKey} = ${value} with ${calls} calls instead of ${plainCalls}: the memo saved ${saved}. Each of the ${plan.order.length} subproblems was worked out once.`
-        : `${rootKey} = ${value}. No subproblem repeats, so the memo saves nothing: ${calls} call${calls === 1 ? "" : "s"} either way.`,
+        : hits
+          ? `${rootKey} = ${value}. Only base cases repeat, and looking one up takes a call just like working it out, so the memo saves no calls: ${calls} either way.`
+          : `${rootKey} = ${value}. No subproblem repeats, so the memo saves nothing: ${calls} call${calls === 1 ? "" : "s"} either way.`,
       undefined,
       null,
     ),
@@ -472,6 +474,15 @@ function pickCase(rng: Rng, difficulty: 1 | 2 | 3, repeats: boolean): { fn: FnId
 
 const callName = (fn: FnId, args: Args) => (fn === "fib" ? `fib(${args[0]})` : fn === "binomial" ? `C(${args[0]}, ${args[1]})` : fn === "merge-sort" ? `T(${args[0]}) (the merge-sort recurrence)` : SPECS[fn].key(args));
 
+/** What the call-counting questions assume, since the count depends on where the recursion stops. */
+const BASE_CASES: Record<FnId, string> = {
+  fib: "The base cases are fib(0) and fib(1).",
+  factorial: "The base cases are 0! and 1!.",
+  binomial: "C(n, k) calls C(n − 1, k − 1) and C(n − 1, k); the base cases are k = 0 and k = n.",
+  power: "The base case is exponent 0.",
+  "merge-sort": "T(n) calls T(⌈n/2⌉) and T(⌊n/2⌋); the base case is T(1).",
+};
+
 const NAMED: { a: number; b: number; d: number; name: string }[] = [
   { a: 1, b: 2, d: 0, name: "binary search" },
   { a: 2, b: 2, d: 1, name: "merge sort" },
@@ -493,9 +504,9 @@ export default defineSim<State, null>({
   kind: "algorithm",
   keywords: ["recursion", "call tree", "memoization", "memo", "top-down dynamic programming", "fibonacci", "master theorem", "recurrence", "divide and conquer"],
   complexity: [
-    { label: "fib without memo", value: "O(φⁿ) ≈ O(1.62ⁿ)", note: "The tree roughly doubles with each n." },
+    { label: "fib without memo", value: "O(φⁿ) ≈ O(1.62ⁿ)", note: "Adding 1 to n makes about 1.62 times as many calls." },
     { label: "fib with memo", value: "O(n)", note: "n + 1 subproblems, each worked out once." },
-    { label: "C(n, k) with memo", value: "O(n · k)", note: "At most one call per (n, k) pair." },
+    { label: "C(n, k) with memo", value: "O(n · k)", note: "Each (n, k) pair is worked out at most once; repeats are single look-ups." },
     { label: "Fast power", value: "O(log e)", note: "One call per halving; nothing repeats, so a memo can't help." },
     { label: "Merge sort", value: "Θ(n log n)", note: "a = 2, b = 2, d = 1: every level does n work." },
   ],
@@ -551,7 +562,7 @@ export default defineSim<State, null>({
         const sizes = treeSizes(fn, args);
         return {
           kind: "number",
-          prompt: `Without a memo, how many calls does **${callName(fn, args)}** make in total, counting the first call?`,
+          prompt: `Without a memo, how many calls does **${callName(fn, args)}** make in total, counting the first call? ${BASE_CASES[fn]}`,
           answer: tree.length,
           explanation: `A call counts itself plus every call below it. ${SPECS[fn].key(args)} calls ${top.join(" and ")}, which make ${top.map((k) => sizes.get(k)).join(" and ")} calls, so 1 + ${top.map((k) => sizes.get(k)).join(" + ")} = ${tree.length}.`,
           data: { fn, args },
@@ -567,7 +578,7 @@ export default defineSim<State, null>({
         const plain = callTree(fn, args).length;
         return {
           kind: "number",
-          prompt: `With a memo, how many calls does **${callName(fn, args)}** make? Count every call, including the ones the memo answers at once.`,
+          prompt: `With a memo, how many calls does **${callName(fn, args)}** make? Count every call, including the ones the memo answers at once. ${BASE_CASES[fn]}`,
           answer: m.calls,
           explanation: `Each of the ${m.order.length} different subproblems is worked out once, and every repeated call is a memo hit (${m.hits} of them): ${m.order.length} + ${m.hits} = ${m.calls}, instead of ${plain} without the memo.`,
           data: { fn, args },

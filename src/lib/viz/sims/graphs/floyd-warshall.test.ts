@@ -99,6 +99,8 @@ export default function test(t: VizTestKit) {
     let prev: (number | string)[][] | undefined;
     let changes = 0;
     for (const f of out.frames as VizFrame[]) {
+      const sum = /costs (-?\d+) \+ (-?\d+) = (-?\d+)/.exec(f.note ?? "");
+      if (sum) t.check(Number(sum[1]) + Number(sum[2]) === Number(sum[3]), `${JSON.stringify(text)}: the note's sum is right (${f.note})`);
       const cur = f.grid ?? prev!;
       if (prev) {
         for (let r = 1; r < cur.length; r++) for (let c = 1; c < cur.length; c++) if (cur[r][c] !== prev[r][c]) {

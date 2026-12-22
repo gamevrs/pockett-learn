@@ -86,6 +86,12 @@ export default function test(t: VizTestKit) {
   const one = t.run(t.init("50 50"), "hull", { graham: true });
   t.check(one.result === "1 corners: P1", `one point (${one.result})`);
 
+  // "straight on" is never asked about a path that doubles back at B (rare by chance, so many seeds)
+  for (const q of t.questions("turn", 2, 800)) {
+    const { a, b, c } = q.data as { a: number[]; b: number[]; c: number[] };
+    if (q.options?.[q.answer as number]?.startsWith("Straight")) t.check((b[0] - a[0]) * (c[0] - b[0]) + (b[1] - a[1]) * (c[1] - b[1]) > 0, `${a} → ${b} → ${c} doubles back, so it isn't straight on`);
+  }
+
   for (const d of [1, 2, 3] as const) {
     for (const q of t.questions("hull-size", d, 40)) t.equal(q.answer, corners(fromPlain((q.data as { points: number[][] }).points)).size, "hull-size = brute-force corners");
     for (const q of t.questions("turn", d, 40)) {
