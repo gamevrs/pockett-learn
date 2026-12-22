@@ -5,11 +5,36 @@ const sql = (code: string) => "~~~sql\n" + code.trim() + "\n~~~";
 /** Fenced plain-text block (tables the learner cannot see because they live in a hidden setup). */
 const txt = (code: string) => "~~~text\n" + code.replace(/^\n+|\s+$/g, "") + "\n~~~";
 
-/** Check code: the final SELECT has its own ORDER BY (one inside OVER or a subquery doesn't count). SQLite often returns grouped rows sorted by luck. */
-const finalOrderBy = (by: string) => String.raw`
-let q = result.sql.replace(/--.*|'[^']*'/g, " ");
+/**
+ * Check code: the final SELECT has its own ORDER BY (one inside OVER or a subquery doesn't count), and when
+ * `by` names several keys, the ORDER BY must not list only some of them. SQLite often returns rows sorted by
+ * luck, so a partial key passes the row-order test unless we look. Terms that are neither a required bare
+ * column nor an output position of one (an alias such as `rn`, an expression) get the benefit of the doubt.
+ */
+const finalOrderBy = (by: string) => {
+  const keys = by.split(",").map((k) => k.trim().split(/\s+/)[0].toLowerCase());
+  return String.raw`
+const keys = ${JSON.stringify(keys)};
+let q = result.sql.replace(/--.*|\/\*[\s\S]*?\*\/|'[^']*'/g, " ");
 while (/\([^()]*\)/.test(q)) q = q.replace(/\([^()]*\)/g, " ");
-assert(/\border\s+by\b/i.test(q), "The rows came out in the right order by luck: only a final ORDER BY guarantees it. End the query with ORDER BY ${by}");`;
+assert(/\border\s+by\b/i.test(q), "The rows came out in the right order by luck: only a final ORDER BY guarantees it. End the query with ORDER BY ${by}");
+if (keys.length > 1) {
+  const tail = q.split(/\border\s+by\b/i).pop().split(/\blimit\b|;/i)[0];
+  const seen = new Set();
+  let other = false;
+  for (let term of tail.split(",")) {
+    term = term.trim();
+    let prev;
+    do { prev = term; term = term.replace(/\s+(asc|desc)$/i, "").replace(/\s+nulls\s+(first|last)$/i, "").replace(/\s+collate\s+\S+$/i, "").trim(); } while (term !== prev);
+    let name = null;
+    if (/^\d+$/.test(term)) name = String((result.columns || [])[Number(term) - 1] ?? "").toLowerCase();
+    else if (/^[\w."\`\[\]]+$/.test(term)) name = term.split(".").pop().replace(/["\`\[\]]/g, "").toLowerCase();
+    if (name !== null && keys.includes(name)) seen.add(name);
+    else if (term !== "") other = true;
+  }
+  assert(other || seen.size === keys.length, "The rows only came out in the right order by luck: your ORDER BY lists just part of the sort key. End the query with ORDER BY ${by}");
+}`;
+};
 
 type Tone = "active" | "done" | "path";
 /** Tones for a whole grid row of `n` columns. */
