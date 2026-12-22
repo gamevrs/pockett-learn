@@ -148,8 +148,8 @@ config through a config plugin or `android/gradle.properties` on the build machi
   a calendar of active days, goal history, achievements), local reminders that skip days you already learned,
   haptics, a native completion screen, share and report menus, offline handling and a cached catalog.
 - **5.1.1(v) account deletion**: Account ▸ Delete account asks for the password and calls `delete_my_account()`.
-  Until that function is on the production database (branch `feat/delete-account`), the screen says deletion from the
-  app isn't available yet and offers an email to support. Ship the migration before submitting.
+  The function (`supabase/migrations/0005_delete_own_account.sql`) is on the production database since 2026-12-22. The
+  website offers the same at `https://www.pockett.ai/account`, which is the URL Google Play asks for.
 - **2.1**: provide a demo account. **2.5.2**: learner code runs in the site's sandboxed frame without native access.
 
 ## Known issues
