@@ -101,6 +101,10 @@ if (!only.length) {
   check(W, b2.slots === 2 && b2.problems.length === 0 && b2.lines[0][1].slot === 1, "blanks: {{n}} slots keep their numbers");
   check(W, parseBlanks("a ___ {{0}}").problems.length > 0 && parseBlanks("x = {{1}}").problems.length > 0 && parseBlanks("no blanks").problems.length > 0, "blanks: mixed styles, gaps and no blanks are problems");
   check(W, blankIsRight(["len(xs)"], "  len(xs) ") && !blankIsRight(["True"], "true"), "blanks: answers are trimmed but case-sensitive");
+  const same = [["p + 1", "p+1"], ["start >= last_end", "start>=last_end"], ["dp[i - 1][j - 1] + 1", "dp[i-1][j-1]+1"], ["x == -1", "x==-1"], ["f(a, b)", "f( a,b )"], ["not in", " not  in "]];
+  for (const [a, b] of same) check(W, blankIsRight([a], b), `blanks: "${b}" is "${a}" (spacing around operators doesn't matter)`);
+  const differ = [["not in", "notin"], ["<=", "< ="], ["-=", "- ="], ["a - -b", "a--b"], ["2 x", "2x"], ["'a b'", "'a  b'"], ['", ".join(x)', '",".join(x)'], ["p + 1", "p - 1"]];
+  for (const [a, b] of differ) check(W, !blankIsRight([a], b), `blanks: ${b} is not ${a} (words, operators and quoted text keep their spacing)`);
   const q = { type: "blanks", code: "for ___ in ___:", answers: [["i"], ["xs"]], options: ["i", "xs", "j"], hint: "Name the loop variable, then the list." };
   check(W, blanksProblems(q).length === 0, `blanks: a good question passes (${blanksProblems(q)})`);
   check(W, blanksProblems({ ...q, hint: undefined }).length === 1, "blanks: a hint is required");

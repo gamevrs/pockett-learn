@@ -260,7 +260,7 @@ export default defineSim<State, number[]>({
           array: s.values.slice(),
           bars: true,
           ...(new Set(s.values).size < s.values.length ? { grid: [["tags", ...tagValues(s.values)]] } : {}),
-          note: `${plural(s.values.length, "value")}, not sorted yet. Pick a partition scheme and press Sort.`,
+          note: `${plural(s.values.length, "value")}. Pick a partition scheme and press Sort.`,
         },
   snapshot: (s) => s.values,
   ops: [

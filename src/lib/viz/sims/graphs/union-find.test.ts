@@ -158,6 +158,20 @@ export default function test(t: VizTestKit) {
   const chain = t.run(t.init("A-B, B-C, C-D, D-E, E-F, F-G"), "union-edges").state as S;
   t.check(chain.ids.every((x) => pathOf(chain, x).length <= 2), "chain unions by rank give a star");
 
+  // after compression the rank is only a bound: this union makes A's tree taller, so the note must not deny it
+  let tall = t.run(t.init("A-B, C-D, A-C, E-F"), "union-edges").state as S;
+  tall = t.run(tall, "find", { x: "D" }).state as S;
+  const heightOf = (s: S, r: string) => Math.max(...s.ids.filter((x) => rootOf(s, x) === r).map((x) => pathOf(s, x).length - 1));
+  const grown = t.run(tall, "union", { a: "A", b: "E" });
+  t.equal([heightOf(tall, "A"), heightOf(grown.state as S, "A")], [1, 2], "the tree gets taller though the lower rank went under");
+  t.check(grown.frames.some((f) => f.line === 3 && f.note?.includes("A's rank stays 2")) && !grown.frames.some((f) => f.note?.includes("taller")), "the note claims only that the rank stays");
+  t.equal((grown.state as S).rank.A, 2, "A's rank stays 2");
+
+  // linking by size says nothing about ranks and never lights the rank line
+  const sized = t.run(t.init("A-B, A-C, A-D, A-E, F-G, H-I, F-H"), "rules", { by: "size" }).state as S;
+  const bySize = t.run(t.run(sized, "union-edges").state, "union", { a: "A", b: "F" });
+  t.check(bySize.result === "F under A" && bySize.frames.every((f) => f.line !== 6 && !f.note?.includes("rank")), "a union by size does not talk about ranks");
+
   for (const d of [1, 2, 3] as const) {
     for (const q of t.questions("root-after", d, 40)) {
       const { ids, unions, by, x } = q.data as { ids: string[]; unions: [string, string][]; by: "rank" | "size"; x: string };

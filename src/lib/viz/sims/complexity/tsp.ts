@@ -437,7 +437,7 @@ export default defineSim<State, VizPoint[]>({
   keywords: ["traveling salesman", "travelling salesman", "held-karp", "bitmask dp", "2-opt", "nearest neighbor", "np-hard", "heuristic", "hamiltonian cycle"],
   complexity: [
     { label: "Brute force", value: "O(n!)", note: "(n − 1)! orders, n additions each." },
-    { label: "Held-Karp", value: "O(2^n · n²) time, O(2^n · n) space", note: "Exponential, but far below n! once n passes about 6." },
+    { label: "Held-Karp", value: "O(2^n · n²) time, O(2^n · n) space", note: "Exponential, but far below n! from about n = 9." },
     { label: "Nearest neighbour", value: "O(n²)", note: "No guarantee on how long the tour is." },
     { label: "2-opt pass", value: "O(n²) per pass", note: "Repeats until no swap of two edges helps." },
   ],
@@ -451,7 +451,7 @@ export default defineSim<State, VizPoint[]>({
     presets: [
       { label: "Seven cities", text: "15 20, 50 10, 85 25, 80 70, 45 90, 15 65, 50 50" },
       { label: "Eight cities (largest)", text: "10 50, 25 15, 50 8, 75 15, 90 50, 75 85, 50 92, 25 85" },
-      { label: "Nearest neighbour goes wrong", text: "10 50, 30 50, 50 50, 70 50, 90 50, 50 90" },
+      { label: "Nearest neighbour goes wrong", text: "15 10, 90 90, 30 45, 70 10, 50 10, 90 25" },
       { label: "Two cities", text: "20 30, 80 70" },
       { label: "One city", text: "50 50" },
     ],
@@ -517,7 +517,7 @@ export default defineSim<State, VizPoint[]>({
             vars,
           }),
           tourFrame(pts, d, opt, `After 2-opt: length ${b}${b === o ? ", optimal here" : `, still ${b - o} above optimal: a local optimum`}.`, { roles: { swap: all }, line: 3, vars }),
-          tourFrame(pts, d, best.tour, `Exact methods cost exponential time; the heuristic costs O(n²) per pass and here lands within ${pct(b).slice(1)} of the best.`, {
+          tourFrame(pts, d, best.tour, `Exact methods cost exponential time; the heuristic costs O(n²) per pass and here ${b === o ? "matches the best" : `lands within ${Math.ceil(((b - o) / o) * 100)}% of the best`}.`, {
             roles: { found: all },
             line: 4,
             vars,

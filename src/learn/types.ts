@@ -52,7 +52,7 @@ export type Question = QuestionBase &
     | { type: "widget"; goal: Record<string, unknown>; prompt?: string }
     /**
      * Fill in the blanks of a code snippet (src/learn/blanks.ts). `code` marks blanks with `___` (numbered left to right)
-     * or `{{0}}`, `{{1}}`…; `answers[i]` lists the accepted text for blank i (compared exactly after trimming: case
+     * or `{{0}}`, `{{1}}`…; `answers[i]` lists the accepted text for blank i (compared ignoring spacing around operators: case
      * matters in code). With `options` (a word bank, distractors welcome) the learner taps chips instead of typing.
      * A `hint` is required.
      */

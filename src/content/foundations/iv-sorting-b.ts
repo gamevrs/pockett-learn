@@ -305,7 +305,7 @@ while lo < hi:
         hi = ___
 return lo`,
           answers: [["mid + 1"], ["mid"]],
-          options: ["mid + 1", "mid", "mid - 1", "lo + 1", "hi - 1"],
+          options: ["mid + 1", "mid", "mid - 1", "lo", "hi"],
           hint: "If a[mid] is too small, mid can't be the answer. If it is big enough, mid might be the answer, so keep it in the window.",
         },
         explanation: "When `a[mid] < x`, mid and everything left of it are too small: `lo = mid + 1`. Otherwise mid could be the first big-enough value, so `hi = mid` keeps it inside the half-open window `[lo, hi)`. Writing `hi = mid - 1` would skip the answer.",
@@ -442,7 +442,7 @@ assert _r == 58305, f"expected 58305, got {_r}"` },
 T(n) = 2T(n/2) + O(n)    -> O(n log n)   merge sort
 T(n) = T(n/2) + O(1)     -> O(log n)     binary search, fast power
 T(n) = 2T(n/2) + O(1)    -> O(n)         max of a list by halves
-T(n) = T(n/2) + O(n)     -> O(n)         quickselect, on average
+T(n) = T(n/2) + O(n)     -> O(n)         quickselect, with even splits
 `),
           "Picture the calls as a tree: count the work on each level and the number of levels. Two halves with O(n) of combining per level and log n levels give n log n.",
           "**How to spot it:** a huge number that can be halved (*an exponent of 10¹⁸*), an answer that is *in the left half, in the right half, or across the middle*, or a structure that splits naturally (a list, a tree, a grid into quadrants).",

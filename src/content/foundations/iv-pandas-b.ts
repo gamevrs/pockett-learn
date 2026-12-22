@@ -209,7 +209,7 @@ customers.merge(orders, on="cid", how="left", indicator=True)   # adds a _merge 
 pd.concat([jan, feb], ignore_index=True)                         # stack rows (UNION ALL)
 `) +
           "\n\n| argument | means |\n|---|---|\n| `how=\"inner\"` (default) | only matching keys |\n| `how=\"left\"` / `\"right\"` | keep every row of that side; NaN where nothing matches |\n| `how=\"outer\"` | keep everything from both |\n| `on=` / `left_on=`, `right_on=` | the key columns (same name / different names) |\n| `indicator=True` | `_merge` says `both`, `left_only` or `right_only` |\n| `suffixes=(\"_x\", \"_y\")` | added to clashing column names |\n| `validate=\"many_to_one\"` | raise if the right keys aren't unique |\n\n" +
-          "The SQL lessons apply unchanged: duplicate keys **multiply** rows, and a left join that finds nothing fills NaN, which turns int columns into floats. The **anti-join** (rows with no match) is `indicator=True` then `_merge == \"left_only\"`, or simply `~left[\"id\"].isin(right[\"customer_id\"])`.\n\n**How to spot it:** two DataFrames and *for each … its …*, *who never …*, *combine*, *look up*.",
+          "The SQL lessons apply, with one exception: a missing key (NaN) **does** match another missing key, so drop those rows first if you don't want them paired. Duplicate keys **multiply** rows, and a left join that finds nothing fills NaN, which turns int columns into floats. The **anti-join** (rows with no match) is `indicator=True` then `_merge == \"left_only\"`, or simply `~left[\"id\"].isin(right[\"customer_id\"])`.\n\n**How to spot it:** two DataFrames and *for each … its …*, *who never …*, *combine*, *look up*.",
       },
       {
         kind: "question",
@@ -325,7 +325,7 @@ orders = pd.DataFrame({"order_id": [100, 101, 102, 103, 104], "customer_id": [1,
     return out.sort_values(["revenue", "city"], ascending=[False, True]).reset_index(drop=True)
 `,
         tests: [
-          { id: "t1", description: "every city, biggest first", assertionCode: `out = revenue_by_city(orders, customers)\nassert out is not None and "city" in getattr(out, "columns", []), "revenue_by_city should return a DataFrame with a city column"\nassert list(out["city"]) == ["Oslo", "Rome", "Lima"], f"Oslo 70, Rome 50, Lima 0. A plain inner merge loses Lima, got {list(out['city'])}"` },
+          { id: "t1", description: "every city, biggest first", assertionCode: `out = revenue_by_city(orders, customers)\nassert out is not None and "city" in getattr(out, "columns", []), "revenue_by_city should return a DataFrame with a city column"\nassert list(out["city"]) == ["Oslo", "Rome", "Lima"], f"Oslo 70, Rome 50, Lima 0. A plain inner merge loses Lima, got {list(out['city'])}"\nc = pd.DataFrame({"id": [1, 2], "name": ["x", "y"], "city": ["Rome", "Oslo"]})\no = pd.DataFrame({"order_id": [1, 2], "customer_id": [1, 2], "amount": [10, 10]})\nout = revenue_by_city(o, c)\nassert list(out["city"]) == ["Oslo", "Rome"], f"both cities have revenue 10, so sort the tie by city: Oslo, then Rome, got {list(out['city'])}"` },
           { id: "t2", description: "revenues", assertionCode: `out = revenue_by_city(orders, customers)\nassert out is not None and "revenue" in getattr(out, "columns", []), "name the total column revenue"\nassert list(out["revenue"]) == [70, 50, 0], f"ana's 20 + 15 and cy's 35 make Oslo 70; eli's 50 is Rome; order 104 belongs to no customer, got {list(out['revenue'])}"` },
           { id: "t3", description: "columns and index", assertionCode: `out = revenue_by_city(orders, customers)\nassert out is not None and hasattr(out, "columns"), "revenue_by_city should return a DataFrame"\nassert list(out.columns) == ["city", "revenue"] and list(out.index) == [0, 1, 2], f"expected columns city, revenue and index 0..2, got {list(out.columns)} and {list(out.index)}"` },
         ],
@@ -580,7 +580,7 @@ df["ts"].dt.strftime("%Y-%m")                           # a month key, like SQL'
 5  dee@WORK.io
 6  eli@mail.com
 `) +
-          "\nWrite `domain_counts(df)`: a dict from domain (the part after `@`, lower-cased) to the number of users with it. Values without exactly one `@` (and missing values) are ignored. For `users`: `{\"mail.com\": 3, \"work.io\": 2}`.",
+          "\nWrite `domain_counts(df)`: a dict from domain (the part after `@`, lower-cased) to the number of users with it. Only count values with exactly one `@` and some text on both sides of it; ignore the rest, and missing values. For `users`: `{\"mail.com\": 3, \"work.io\": 2}`.",
         language: "python",
         packages: ["pandas"],
         setup: `import pandas as pd

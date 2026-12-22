@@ -125,7 +125,7 @@ class RangeSum:
             if l & 1:                          # l is a right child: take it, step right
                 total += self.t[l]
                 l += 1
-            if r & 1:                          # r - 1 is a left child's right neighbour
+            if r & 1:                          # r - 1 is a left child: step left, take it
                 r -= 1
                 total += self.t[r]
             l //= 2

@@ -119,4 +119,10 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, path.map(String), `find-path for ${x} in ${keys}`);
     }
   }
+
+  for (const q of t.questions("delete-replace", 2, 5)) t.check(q.prompt.includes("successor"), "delete-replace names the successor rule");
+  // the root has no parent to talk about
+  const rootGone = t.run(t.init("10, 20, 30"), "delete", { x: 10 });
+  t.check(!rootGone.frames.some((f) => f.note.includes("10's parent")), "deleting the root does not mention its parent");
+  t.check(t.run(t.init("20, 10, 30, 25"), "delete", { x: 30 }).frames.some((f) => f.note.includes("30's parent")), "deleting below the root still explains the side of the parent");
 }

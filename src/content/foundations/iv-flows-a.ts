@@ -179,11 +179,11 @@ for k in range(n):            # the stop being allowed
           feedback: {
             0: "Three nested loops over V are still V³ checks, whatever their order.",
             1: "The order matters: each round relies on the previous rounds being finished for every pair.",
-            3: "It breaks with positive weights too, whenever the best route has two or more stops.",
+            3: "It can break with positive weights too, when the best route has two or more stops.",
           },
           hint: "When cell i → j is decided, which other cells must already be correct?",
         },
-        explanation: "With k inside, `d[i][j]` is finished in one go while `d[i][k]` and `d[k][j]` may still be waiting for later rows. Routes with two or more stops get missed. With k outside, every cell has seen all stops before k by the time round k starts.",
+        explanation: "With k inside, `d[i][j]` is finished in one go while `d[i][k]` and `d[k][j]` may still be waiting for later rows. Routes with two or more stops can get missed. With k outside, every cell has seen all stops before k by the time round k starts.",
       },
       {
         kind: "question",
@@ -201,7 +201,7 @@ for k in range(n):            # the stop being allowed
           code: "for ___ in range(n):\n    for i in range(n):\n        for j in range(n):\n            if d[i][k] + ___ < d[i][j]:\n                d[i][j] = ___",
           language: "python",
           answers: [["k"], ["d[k][j]"], ["d[i][k] + d[k][j]"]],
-          options: ["k", "i", "d[k][j]", "d[j][k]", "d[i][k] + d[k][j]", "min(d[i][j], d[k][j])"],
+          options: ["k", "i", "d[k][j]", "d[j][k]", "d[i][k] + d[k][j]", "d[i][j] + d[k][j]"],
           hint: "The outer loop picks the stop. The route goes from i to the stop, then from the stop to j.",
         },
         explanation: "The outer loop is the stop **k**. The detour is i → k plus **k → j**, `d[k][j]`, and the cell takes the detour's total when it is shorter.",

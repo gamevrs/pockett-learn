@@ -49,9 +49,27 @@ export function parseBlanks(code: string): ParsedBlanks {
   return { lines, slots, problems };
 }
 
-/** Code answers are compared exactly (case matters in code), after trimming and collapsing runs of spaces. */
+/** One token of an answer, longest match first, so `<=` and `< =` stay different. */
+const TOKEN = new RegExp(
+  [
+    /[rbfuRBFU]{0,2}(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|`(?:[^`\\]|\\.)*`/u, // a string literal (Python prefixes included)
+    /\d+\.\d[\p{L}\p{N}_]*|[\p{L}\p{N}_$]+/u, // a decimal, or a word
+    />>>=?|<=>|\.\.\.|[=!]==?|(?:\*\*|\/\/|<<|>>|&&|\|\||\?\?)=?|<>|[-+*/%&|^@:<>]=|\?\.|[=-]>|::|\+\+|--/u, // an operator of 2+ characters
+    /\S/u,
+  ]
+    .map((r) => r.source)
+    .join("|"),
+  "gsu",
+);
+
+/**
+ * Code answers are compared token by token: spacing around operators and brackets doesn't matter (`p+1` is `p + 1`),
+ * but a space that separates two words does (`not in` is not `notin`), and so does one that would split an operator
+ * (`< =` is not `<=`). Text inside quotes is kept exactly, and so is case. Shell code is the exception this does not
+ * know about (`x = 1` is not `x=1` there): give shell blanks a word bank.
+ */
 export function normalizeBlank(s: string): string {
-  return s.trim().replace(/\s+/g, " ");
+  return (s.match(TOKEN) ?? []).join(" ");
 }
 
 export function blankIsRight(accepted: string[] | undefined, given: string | undefined): boolean {

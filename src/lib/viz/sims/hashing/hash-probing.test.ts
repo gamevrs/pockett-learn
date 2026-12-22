@@ -215,4 +215,15 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, [tbl.map((v) => (v === null ? "_" : String(v))).join(" ")], `table after ${ops.join(", ")} (${mode})`);
     }
   }
+
+  // a quadratic path that never meets an empty slot has no clear number of slots to count, so it is never asked
+  for (const q of t.questions("probe-count", 2, 400)) {
+    const { table, x, mode } = q.data as { table: Slot[]; x: number; mode: Mode };
+    const end = table[searchPath(table, 7, mode, x).at(-1)!];
+    t.check(end === null || end === x, `probe-count for ${x} (${mode}) ends at ${x} or an empty slot`);
+  }
+  // an insert that makes the table grow must not promise the old slot
+  const grew = t.run(t.init("10, 3, 17, 24"), "insert", { x: 31 });
+  t.check(grew.result === "inserted at 14 (grew to 17)", "31 makes the default table grow");
+  t.check(!grew.frames.some((f) => f.array?.length === 7 && /where it goes|reuse the tombstone/.test(f.note)), "no slot of the old table is promised before growing");
 }

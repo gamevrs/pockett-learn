@@ -1,5 +1,6 @@
 import type { VizFrame } from "../../types.ts";
 import type { VizTestKit } from "../../testkit.ts";
+import { checkVarsMatchBadges } from "./_vars-check.ts";
 
 /**
  * Deque: after random op sequences (switching between circular array and doubly linked list) the items equal a plain
@@ -169,4 +170,13 @@ export default function test(t: VizTestKit) {
       }
     }
   }
+
+  for (const text of ["", "5", "5, 8", "5, 8, 5"]) {
+    const linked = t.run(t.init(text), "use", { impl: "linked" }).state;
+    for (const [op, params] of [["add-first", { x: 9 }], ["add-last", { x: 9 }], ["remove-first", {}], ["remove-last", {}]] as const)
+      if (text || op.startsWith("add")) checkVarsMatchBadges(t, t.run(linked, op, params).frames, ["front", "back"], `${op} on "${text}"`);
+  }
+  // the back arrow stays on the back item while front steps back (index 2, not one before it)
+  const step = t.run(t.init("20, 8, 35"), "add-first", { x: 1 }).frames.find((f) => f.note.includes("steps back"))!;
+  t.equal(step.pointers, { front: 3, back: 2 }, "add-first: only front moves");
 }

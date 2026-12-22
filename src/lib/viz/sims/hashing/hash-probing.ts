@@ -134,9 +134,10 @@ const stepNote = (x: number, m: number, mode: Mode) => (mode === "double" ? ` St
 
 /**
  * Frames walking x's probe path, one per slot looked at. `kind` changes what a match or an empty slot means.
- * Lines: probe, empty, match, tombstone.
+ * Lines: probe, empty, match, tombstone. `grows` is set for an insert the table must grow for: the free slot this walk
+ * finds is then not where x ends up.
  */
-function walkFrames(s: ProbeState, x: number, kind: "insert" | "find" | "delete", lines: { probe: number; empty: number; hit: number; del: number }) {
+function walkFrames(s: ProbeState, x: number, kind: "insert" | "find" | "delete", lines: { probe: number; empty: number; hit: number; del: number }, grows = false) {
   const frames: VizFrame[] = [];
   const p = probePath(s.table, s.m, s.mode, x);
   const h = x % s.m;
@@ -147,7 +148,14 @@ function walkFrames(s: ProbeState, x: number, kind: "insert" | "find" | "delete"
     const ptr = { h, j };
     const pivot = seenDel !== null && kind === "insert" ? [seenDel] : [];
     if (v === null) {
-      const tail = kind === "insert" ? (seenDel !== null ? ` Slot ${j} is empty, so ${x} is not further on: reuse the tombstone at ${seenDel}.` : ` Slot ${j} is empty: ${x} is not in the table, and this is where it goes.`) : ` Slot ${j} is empty, so ${x} is not in the table${i ? ": an insert would have stopped here" : ""}.`;
+      const tail =
+        kind === "insert"
+          ? grows
+            ? ` Slot ${j} is empty, so ${x} is not in the table. ${seenDel !== null ? `The tombstone at ${seenDel}` : "This slot"} is free for it, but first check the load.`
+            : seenDel !== null
+              ? ` Slot ${j} is empty, so ${x} is not further on: reuse the tombstone at ${seenDel}.`
+              : ` Slot ${j} is empty: ${x} is not in the table, and this is where it goes.`
+          : ` Slot ${j} is empty, so ${x} is not in the table${i ? ": an insert would have stopped here" : ""}.`;
       frames.push(frame(s, head + tail, lines.empty, { compare: [j], pivot }, ptr));
     } else if (v === x) {
       frames.push(frame(s, `${head} Slot ${j} holds ${x}: found it.`, lines.hit, { found: [j] }, ptr));
@@ -256,7 +264,7 @@ export default defineSim<ProbeState, number[]>({
                   : `This lab stops at ${s.m} slots, and ${n + 1} keys would go over the max load ${s.maxLoad}. Delete a key or raise the max load first.`
                 : `${x} can't be placed even after growing. Try another probing mode.`,
           };
-        const { frames, p: path } = walkFrames(s, x, "insert", { probe: 3, empty: 4, hit: 5, del: 6 });
+        const { frames, p: path } = walkFrames(s, x, "insert", { probe: 3, empty: 4, hit: 5, del: 6 }, out.grew);
         if (out.status === "there") return { frames, state: s, result: "already there" };
         if (out.grew) {
           const spot = path.firstDel ?? path.empty;
@@ -375,11 +383,17 @@ export default defineSim<ProbeState, number[]>({
       label: "Slots a search looks at",
       generate(rng, difficulty): VizQuestion {
         const mode: Mode = difficulty === 1 ? "linear" : difficulty === 2 ? rng.pick(["linear", "quadratic"] as const) : "double";
-        const { table, x: absent } = collidingCase(rng, mode, difficulty === 1 ? 0 : 1);
-        // look for a key in the table half the time (one that needed extra probes when possible), else the absent key
-        const keys = liveKeys(table).filter((k) => probePath(table, 7, mode, k).path.length >= 2);
-        const x = keys.length && rng.chance(0.5) ? rng.pick(keys) : absent;
-        const p = probePath(table, 7, mode, x);
+        const draw = () => {
+          const { table, x: absent } = collidingCase(rng, mode, difficulty === 1 ? 0 : 1);
+          // look for a key in the table half the time (one that needed extra probes when possible), else the absent key
+          const keys = liveKeys(table).filter((k) => probePath(table, 7, mode, k).path.length >= 2);
+          const x = keys.length && rng.chance(0.5) ? rng.pick(keys) : absent;
+          return { table, x, p: probePath(table, 7, mode, x) };
+        };
+        // a quadratic path can miss every empty slot and revisit taken ones: the search has no clear end to count to
+        let q = draw();
+        while (q.p.hit === null && q.p.empty === null) q = draw();
+        const { table, x, p } = q;
         const s: ProbeState = { m: 7, table, mode, maxLoad: 0.9 };
         return {
           kind: "number",

@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, NULL_L, chainGraph, dllLinks, floatSpot, freshId, makeNodes, type LNode } from "./_linked.ts";
+import { MAX_NODES, NULL_ID, NULL_L, chainGraph, dllLinks, floatSpot, freshId, makeNodes, ptrValue, type LNode } from "./_linked.ts";
 
 /**
  * Deque (double-ended queue): add and remove at both ends, built two ways. Circular array: like a queue's ring
@@ -87,11 +87,12 @@ export function cellsOf(items: { value: number }[], cap: number, front: number):
   return a;
 }
 
-function arrFrame(slots: (number | null)[], front: number, size: number, note: string, o: { roles?: Roles<number>; line?: number; deque?: (number | string)[]; vars?: Record<string, string | number> } = {}): VizFrame {
+/** `back` is the cell of the back item when that is not front + size - 1 (front has moved, size has not). */
+function arrFrame(slots: (number | null)[], front: number, size: number, note: string, o: { roles?: Roles<number>; line?: number; deque?: (number | string)[]; vars?: Record<string, string | number>; back?: number } = {}): VizFrame {
   const cap = slots.length;
   return {
     array: slots.slice(),
-    pointers: size > 0 ? { front, back: (front + size - 1) % cap } : { front },
+    pointers: size > 0 ? { front, back: o.back ?? (front + size - 1) % cap } : { front },
     roles: o.roles ?? {},
     stacks: panel(o.deque ?? Array.from({ length: size }, (_, k) => slots[(front + k) % cap] as number)),
     vars: { front, size, capacity: cap, ...o.vars },
@@ -116,10 +117,11 @@ function linkFrame(items: LNode[], note: string, o: Look = {}): VizFrame {
   const lead = items.length > 0 || Boolean(o.float);
   const count = (lead ? 1 : 0) + items.length + 1;
   const float = o.float ? [{ node: o.float, ...floatSpot(count, (lead ? 1 : 0) + (o.at ?? 0)) }] : undefined;
+  const ptrs: Record<string, string | null | undefined> = { front: items[0]?.id ?? (lead ? NULL_L : null), back: items.at(-1)?.id ?? null, ...o.ptrs };
   return {
-    graph: chainGraph({ order: items, nullNode: true, leadNull: lead, float, links: o.links ?? dllLinks(items), ptrs: { front: items[0]?.id ?? (lead ? NULL_L : null), back: items.at(-1)?.id ?? null, ...o.ptrs }, roles: o.roles, activeEdges: o.activeEdges }),
+    graph: chainGraph({ order: items, nullNode: true, leadNull: lead, float, links: o.links ?? dllLinks(items), ptrs, roles: o.roles, activeEdges: o.activeEdges }),
     stacks: panel(o.deque ?? vals(items)),
-    vars: { size: items.length, front: items[0]?.value ?? "null", back: items.at(-1)?.value ?? "null" },
+    vars: { size: items.length, front: ptrValue(ptrs.front), back: ptrValue(ptrs.back) },
     ...(o.line ? { line: o.line } : {}),
     note,
   };
@@ -179,7 +181,7 @@ function addFrames(s: DequeState, x: number, first: boolean): VizFrame[] {
     slots = slots.slice();
     if (first) {
       const nf = (front - 1 + cap) % cap;
-      frames.push(arrFrame(slots, nf, n, `front steps back one cell: (${front} - 1 + ${cap}) mod ${cap} = ${nf}${front === 0 ? ", wrapping from 0 round to the last cell" : ""}.`, { line: 4, deque: vals(s.items) }));
+      frames.push(arrFrame(slots, nf, n, `front steps back one cell: (${front} - 1 + ${cap}) mod ${cap} = ${nf}${front === 0 ? ", wrapping from 0 round to the last cell" : ""}.`, { line: 4, deque: vals(s.items), back: (front + n - 1 + cap) % cap }));
       slots[nf] = x;
       frames.push(arrFrame(slots, nf, n + 1, `Write ${x} into cell ${nf}. It is the new front, and nothing shifted: O(1).`, { roles: { swap: [nf] }, line: 5 }));
     } else {

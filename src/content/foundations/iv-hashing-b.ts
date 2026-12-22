@@ -340,7 +340,7 @@ last[R] = 1 -> shift 3
       {
         kind: "question",
         title: "The shift",
-        body: "Complete the inner loop and the bad-character shift.",
+        body: "Complete the inner loop and the bad-character shift. A text letter that isn't in the pattern must let the pattern jump completely past it.",
         question: {
           type: "blanks",
           language: "python",

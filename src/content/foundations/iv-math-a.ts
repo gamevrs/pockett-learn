@@ -68,7 +68,7 @@ export const mathLessonsA: ConceptLesson[] = [
           "- **Square-and-multiply** raises a number to a huge power in O(log n) multiplications instead of n.\n\n" +
           "Two traps to know:\n\n" +
           "- In Python, `//` rounds **down**, so `-7 // 2` is `-4` and `-7 % 2` is `1`. Work on `abs(n)` and put the sign back at the end.\n" +
-          "- Java, C++ and Go have fixed-size integers: a 32-bit `int` stops at 2,147,483,647 and silently wraps round after that. Python's integers never overflow, but an interviewer may still ask what you would check in another language.\n\n" +
+          "- Java, C++ and Go have fixed-size integers. A 32-bit one stops at 2,147,483,647. Past that, Java's `int` and Go's `int32` silently wrap round, and in C++ signed overflow is undefined behaviour (anything may happen). Python's integers never overflow, but an interviewer may still ask what you would check in another language.\n\n" +
           "**How to spot it:** \"without converting to a string\", \"reverse the digits\", \"sum of digits\", \"without using pow\", \"return the answer modulo 1,000,000,007\".",
       },
       {

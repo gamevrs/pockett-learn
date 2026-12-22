@@ -79,15 +79,15 @@ function heapFrame(a: number[], order: Order, note: string, marks: Marks = {}, l
   };
 }
 
-/** Sift-down frames on `a` (changed in place). Lines: the "choose child", "stop" and "swap" lines of the listing. */
-function siftDownFrames(a: number[], start: number, order: Order, frames: VizFrame[], L: { child: number; stop: number; swap: number }, vars: () => Record<string, string | number> = () => ({})): number {
+/** Sift-down frames on `a` (changed in place). Lines: the "choose child", "while i has a child", "stop" and "swap" lines of the listing. */
+function siftDownFrames(a: number[], start: number, order: Order, frames: VizFrame[], L: { child: number; loop: number; stop: number; swap: number }, vars: () => Record<string, string | number> = () => ({})): number {
   let i = start;
   let swaps = 0;
   for (;;) {
     const l = 2 * i + 1;
     const r = l + 1;
     if (l >= a.length) {
-      if (i !== start) frames.push(heapFrame(a, order, `${a[i]} reached a leaf (index ${i}), so it can't go lower.`, { sorted: [i] }, L.stop, vars()));
+      if (i !== start) frames.push(heapFrame(a, order, `${a[i]} reached a leaf (index ${i}), so it can't go lower.`, { sorted: [i] }, L.loop, vars()));
       return swaps;
     }
     const c = r < a.length && beats(order, a[r], a[l]) ? r : l;
@@ -120,7 +120,7 @@ function buildFrames(list: number[], order: Order) {
   let swaps = 0;
   for (let i = lastParent; i >= 0; i--) {
     frames.push(heapFrame(a, order, `Sift down ${a[i]} at index ${i}. Both subtrees below it are already heaps, so this makes index ${i}'s whole subtree a heap.`, { pivot: [i] }, 2, { i }));
-    swaps += siftDownFrames(a, i, order, frames, { child: 5, stop: 6, swap: 7 }, () => ({ i }));
+    swaps += siftDownFrames(a, i, order, frames, { child: 5, loop: 4, stop: 6, swap: 7 }, () => ({ i }));
   }
   frames.push(heapFrame(a, order, `Built a ${order}-heap with ${swaps} swap${swaps === 1 ? "" : "s"}. Bottom-up is O(n): most items sit near the bottom and can only move a little.`, { found: [0] }));
   return { frames, a, swaps };
@@ -264,7 +264,7 @@ export default defineSim<HeapState, number[]>({
         const last = s.a[s.a.length - 1];
         a[0] = last;
         frames.push(heapFrame(a, s.order, `Move the last item, ${last}, into the root, so the tree stays complete. It probably doesn't belong at the top.`, { swap: [0] }, 2));
-        const swaps = siftDownFrames(a, 0, s.order, frames, { child: 5, stop: 6, swap: 7 });
+        const swaps = siftDownFrames(a, 0, s.order, frames, { child: 5, loop: 4, stop: 6, swap: 7 });
         frames.push(heapFrame(a, s.order, `Removed ${top} with ${swaps} swap${swaps === 1 ? "" : "s"}. The new root, ${a[0]}, is the next ${s.order === "min" ? "smallest" : "largest"}.`, { found: [0] }, 8));
         return { frames, state: { ...s, a }, result: `removed ${top} (${swaps} swap${swaps === 1 ? "" : "s"})` };
       },
@@ -338,7 +338,7 @@ export default defineSim<HeapState, number[]>({
         const swaps = siftDownPlain(after, 0, order);
         return {
           kind: "text",
-          prompt: `Remove the root of this ${order}-heap. Type the array afterwards, numbers separated by spaces.`,
+          prompt: `Remove the root of this ${order}-heap. When two children tie, swap with the left one. Type the array afterwards, numbers separated by spaces.`,
           answer: [after.join(" ")],
           explanation: `Take out ${a[0]}, move the last item ${a[a.length - 1]} to the root, then swap it with its ${word(order)} child while that child beats it: ${swaps} swap${swaps === 1 ? "" : "s"}. Result: ${after.join(" ")}.`,
           frame: heapFrame(a, order, `A ${order}-heap of ${a.length}.`),

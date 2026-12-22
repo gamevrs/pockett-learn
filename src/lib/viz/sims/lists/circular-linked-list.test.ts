@@ -1,5 +1,6 @@
 import type { VizFrame } from "../../types.ts";
 import type { VizTestKit } from "../../testkit.ts";
+import { checkVarsMatchBadges } from "./_vars-check.ts";
 
 /**
  * Circular linked list: after random op sequences the values read from the head equal a plain array model; the last
@@ -142,5 +143,21 @@ export default function test(t: VizTestKit) {
       }
       t.equal(q.answer, [a.join(" ")], `after-ops from ${values}`);
     }
+  }
+
+  for (const text of ["", "5", "5, 8", "5, 8, 5"]) {
+    const s0 = t.init(text);
+    const runs = [t.run(s0, "add-front", { x: 9 }), t.run(s0, "add-back", { x: 9 }), ...(text ? [t.run(s0, "remove-front"), t.run(s0, "rotate", { k: 2 }), ...(text.includes(",") ? [t.run(s0, "eliminate", { k: 1 }), t.run(s0, "eliminate", { k: 2 })] : [])] : [])];
+    for (const out of runs) {
+      checkVarsMatchBadges(t, out.frames, ["head", "tail"], `"${text}" ${out.result ?? ""}`);
+      // head is always tail.next: the drawn link out of the tail ends on the node vars calls the head
+      out.frames.forEach((f, i) => {
+        const tail = Object.entries(f.graph!.badges ?? {}).find(([, b]) => b.split(",").some((x) => x === "tail" || x === "tl"))?.[0];
+        const next = f.graph!.edges?.find(([a]) => a === tail)?.[1];
+        if (next) t.equal(String(f.vars!.head), `${f.graph!.nodes!.find((nd) => nd.id === next)!.label} (tail.next)`, `"${text}" ${out.result ?? ""}, frame ${i}: vars head is tail.next`);
+      });
+    }
+    t.check(!runs.some((r) => r.frames.some((f) => f.note.includes("1th"))), "no 1th");
+    if (!text) t.check(!runs[0].frames[0].note.includes("after the tail"), "an empty ring has no tail to insert after");
   }
 }

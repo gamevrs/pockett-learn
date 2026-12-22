@@ -778,7 +778,7 @@ try {
             id: "t4",
             description: "lock() waits while the lock is held",
             assertionCode:
-              'const m = new Mutex();\nawait m.lock();\nlet got = false;\nm.lock().then(() => { got = true; });\nawait sim.tick(100);\nassert(!got, "A second lock() must wait while the first holder has not unlocked");\nm.unlock();\nawait sim.flush();\nassert(got, "unlock() lets the waiting caller in");',
+              'const m = new Mutex();\nawait m.lock();\nlet got = false;\nm.lock().then(() => { got = true; });\nawait sim.tick(100);\nassert(!got, "A second lock() must wait while the first holder has not unlocked");\nm.unlock();\nawait sim.flush();\nassert(got, "unlock() lets the waiting caller in");\nlet third = false;\nm.lock().then(() => { third = true; });\nawait sim.tick(10);\nassert(!third, "The second caller holds the lock now, so a third lock() must wait. Did unlock() mark the lock free as well as waking the waiter?");\nm.unlock();\nawait sim.tick(10);\nassert(third, "The next unlock() lets the third caller in");',
           },
         ],
         hints: ["Keep a `locked` flag and an array of resolve functions for the waiters.", "In `unlock`, if someone waits, resolve the first one and leave `locked` true; it now belongs to them."],

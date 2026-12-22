@@ -5,6 +5,12 @@ const sql = (code: string) => "~~~sql\n" + code.trim() + "\n~~~";
 /** Fenced plain-text block (tables the learner cannot see because they live in a hidden setup). */
 const txt = (code: string) => "~~~text\n" + code.replace(/^\n+|\s+$/g, "") + "\n~~~";
 
+/** Check code: the final SELECT has its own ORDER BY (one inside OVER or a subquery doesn't count). SQLite often returns grouped rows sorted by luck. */
+const finalOrderBy = (by: string) => String.raw`
+let q = result.sql.replace(/--.*|'[^']*'/g, " ");
+while (/\([^()]*\)/.test(q)) q = q.replace(/\([^()]*\)/g, " ");
+assert(/\border\s+by\b/i.test(q), "The rows came out in the right order by luck: only a final ORDER BY guarantees it. End the query with ORDER BY ${by}");`;
+
 // ── trace data ──
 const MEMBERS_GRID = [
   ["id", "name", "ref"],
@@ -155,7 +161,8 @@ shoppers
 `) +
           "\nThe starter query should list the `name` of every shopper who was **not** referred by shopper 2 (including shoppers nobody referred), ordered by `id`. It misses some. Fix it.",
         language: "sql",
-        setup: `CREATE TABLE shoppers (id INTEGER PRIMARY KEY, name TEXT, referred_by INTEGER);
+        setup: `PRAGMA reverse_unordered_selects = ON;
+CREATE TABLE shoppers (id INTEGER PRIMARY KEY, name TEXT, referred_by INTEGER);
 INSERT INTO shoppers VALUES (1, 'Mia', NULL), (2, 'Noah', NULL), (3, 'Olu', 2), (4, 'Pia', 1), (5, 'Quinn', 2), (6, 'Ravi', NULL), (7, 'Sana', 4);`,
         starter: `SELECT name
 FROM shoppers
@@ -170,7 +177,7 @@ ORDER BY id;
         tests: [
           { id: "t1", description: "shoppers nobody referred are included", assertionCode: `const names = rows.map((r) => r.name);\nassert(["Mia", "Noah", "Ravi"].every((n) => names.includes(n)), "Mia, Noah and Ravi have referred_by = NULL, so they were not referred by 2 and belong in the list (got " + names.join(", ") + ")");` },
           { id: "t2", description: "five shoppers", assertionCode: `assertEqual(rows.length, 5, "Everyone except Olu and Quinn (the two referred by shopper 2) should be listed");` },
-          { id: "t3", description: "the exact list, ordered by id", assertionCode: `assertEqual(rows.map((r) => r.name), ["Mia", "Noah", "Pia", "Ravi", "Sana"], "Expected five names in id order");` },
+          { id: "t3", description: "the exact list, ordered by id", assertionCode: `assertEqual(rows.map((r) => r.name), ["Mia", "Noah", "Pia", "Ravi", "Sana"], "Expected five names in id order. Only ORDER BY guarantees an order");` },
         ],
         hints: ["`referred_by <> 2` is UNKNOWN when referred_by is NULL, so those rows are dropped.", "Add `OR referred_by IS NULL`, or compare `COALESCE(referred_by, 0) <> 2`."],
       },
@@ -192,7 +199,8 @@ tickets
 `) +
           "\nReturn `id` and `owner` for every ticket that is **unassigned** or has `priority` of 3 or more, ordered by `id`. `owner` is the assignee, or the text `'nobody'` when there is none. The starter has two NULL bugs.",
         language: "sql",
-        setup: `CREATE TABLE tickets (id INTEGER PRIMARY KEY, title TEXT, assignee TEXT, priority INTEGER);
+        setup: `PRAGMA reverse_unordered_selects = ON;
+CREATE TABLE tickets (id INTEGER PRIMARY KEY, title TEXT, assignee TEXT, priority INTEGER);
 INSERT INTO tickets VALUES (1, 'Login fails', 'kim', 3), (2, 'Typo', NULL, 1), (3, 'Slow page', 'lee', 1), (4, 'Crash', NULL, 4), (5, 'Old docs', 'kim', NULL), (6, 'Dark mode', NULL, NULL);`,
         starter: `SELECT id, assignee AS owner
 FROM tickets
@@ -207,7 +215,7 @@ ORDER BY id;
         tests: [
           { id: "t1", description: "the right tickets", assertionCode: `assertEqual(rows.map((r) => r.id), [1, 2, 4, 6], "Tickets 2, 4 and 6 are unassigned and ticket 1 has priority 3. Ticket 5 (no priority) is neither. Did you test the NULL with IS NULL?");` },
           { id: "t2", description: "owner is never NULL", assertionCode: `assert(rows.length > 0 && rows.every((r) => r.owner !== null), "Every row needs an owner: use COALESCE(assignee, 'nobody')");` },
-          { id: "t3", description: "owner values", assertionCode: `assertEqual(rows.map((r) => r.owner), ["kim", "nobody", "nobody", "nobody"], "Owners in id order");` },
+          { id: "t3", description: "owner values", assertionCode: `assertEqual(rows.map((r) => r.owner), ["kim", "nobody", "nobody", "nobody"], "Owners in id order. Only ORDER BY guarantees an order");` },
         ],
         hints: ["`assignee = NULL` is never TRUE. Which operator tests for a missing value?", "Wrap the column in `COALESCE(assignee, 'nobody')` and keep the alias `owner`."],
       },
@@ -336,7 +344,8 @@ students              submissions
 `) +
           "\nReturn the `name` of every student with **no** submissions, ordered by name. Submission 4 lost its student (NULL); make sure that doesn't break your query.",
         language: "sql",
-        setup: `CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);
+        setup: `PRAGMA reverse_unordered_selects = ON;
+CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);
 CREATE TABLE submissions (id INTEGER PRIMARY KEY, student_id INTEGER, task TEXT);
 INSERT INTO students VALUES (1, 'Ava'), (2, 'Ben'), (3, 'Cleo'), (4, 'Dev'), (5, 'Eko');
 INSERT INTO submissions VALUES (1, 1, 't1'), (2, 1, 't2'), (3, 3, 't1'), (4, NULL, 't3'), (5, 5, 't2');`,
@@ -352,7 +361,7 @@ WHERE x.id IS NULL
 ORDER BY s.name;
 `,
         tests: [
-          { id: "t1", description: "finds the students with nothing handed in", assertionCode: `assert(rows.length > 0, "No rows came back. If you used NOT IN, the NULL student_id makes it return nothing: use a LEFT JOIN or NOT EXISTS");\nassertEqual(rows.map((r) => r.name), ["Ben", "Dev"], "Ben and Dev have no submissions");` },
+          { id: "t1", description: "finds the students with nothing handed in", assertionCode: `assert(rows.length > 0, "No rows came back. If you used NOT IN, the NULL student_id makes it return nothing: use a LEFT JOIN or NOT EXISTS");\nassertEqual(rows.map((r) => r.name), ["Ben", "Dev"], "Ben and Dev have no submissions, listed in name order");` },
           { id: "t2", description: "each student appears once", assertionCode: `const names = rows.map((r) => r.name);\nassertEqual(names.length, new Set(names).size, "No student should be listed twice");` },
           { id: "t3", description: "students who handed something in are left out", assertionCode: `assert(!rows.some((r) => r.name === "Ava" || r.name === "Cleo" || r.name === "Eko"), "Ava, Cleo and Eko each have a submission, so they don't belong in the list");` },
         ],
@@ -376,7 +385,8 @@ members
 `) +
           "\nReturn `member` and `mentor` (both names) for every member whose mentor joined **after** they did, ordered by member name. Dates are ISO text, so they compare correctly as strings.",
         language: "sql",
-        setup: `CREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT, joined TEXT, mentor_id INTEGER);
+        setup: `PRAGMA reverse_unordered_selects = ON;
+CREATE TABLE members (id INTEGER PRIMARY KEY, name TEXT, joined TEXT, mentor_id INTEGER);
 INSERT INTO members VALUES (1, 'Ada', '2024-01-10', NULL), (2, 'Bao', '2024-03-02', 1), (3, 'Cal', '2023-11-20', 1), (4, 'Dina', '2024-02-01', 2), (5, 'Eve', '2024-05-05', 2), (6, 'Finn', '2024-01-10', 1);`,
         starter: `SELECT name AS member
 FROM members
@@ -390,7 +400,7 @@ ORDER BY m.name;
 `,
         tests: [
           { id: "t1", description: "columns member and mentor", assertionCode: `assert(result !== null && result.columns.join(",") === "member,mentor", "Return two columns, member then mentor (got " + (result ? result.columns.join(", ") : "nothing") + ")");` },
-          { id: "t2", description: "the right pairs", assertionCode: `assertEqual(rows.map((r) => r.member + "-" + r.mentor), ["Cal-Ada", "Dina-Bao"], "Cal joined before Ada, Dina before Bao");` },
+          { id: "t2", description: "the right pairs", assertionCode: `assertEqual(rows.map((r) => r.member + "-" + r.mentor), ["Cal-Ada", "Dina-Bao"], "Cal joined before Ada, Dina before Bao, listed in order of member name");` },
           { id: "t3", description: "joining on the same day is not 'after'", assertionCode: `assert(!rows.some((r) => r.member === "Finn"), "Finn and Ada joined the same day, so Ada did not join after Finn: use >, not >=");` },
         ],
         hints: ["Use the table twice: `members m` for the member and `members t` for the mentor.", "Join with `t.id = m.mentor_id`, then compare `t.joined > m.joined`."],
@@ -486,7 +496,7 @@ ORDER BY m.name;
 rides
  id | rider | city    | status    | fare
 ----+-------+---------+-----------+-----
-  1 | ana   | Lagos   | done      | 12
+  1 | ana   | Lagos   | done      | 32
   2 | ben   | Lagos   | done      | 8
   3 | cy    | Accra   | done      | 20
   4 | ana   | Lagos   | cancelled | 0
@@ -501,7 +511,7 @@ rides
           "\nCount only rides with status `'done'`. For each city with **at least 3** done rides, return `city`, `rides` (the count) and `total` (the sum of fares), biggest total first.",
         language: "sql",
         setup: `CREATE TABLE rides (id INTEGER PRIMARY KEY, rider TEXT, city TEXT, status TEXT, fare INTEGER);
-INSERT INTO rides VALUES (1, 'ana', 'Lagos', 'done', 12), (2, 'ben', 'Lagos', 'done', 8), (3, 'cy', 'Accra', 'done', 20), (4, 'ana', 'Lagos', 'cancelled', 0), (5, 'dee', 'Accra', 'done', 15), (6, 'eli', 'Accra', 'done', 5), (7, 'fay', 'Nairobi', 'done', 30), (8, 'gus', 'Lagos', 'done', 10), (9, 'hal', 'Nairobi', 'done', 25), (10, 'ivy', 'Accra', 'cancelled', 0), (11, 'jo', 'Nairobi', 'cancelled', 0);`,
+INSERT INTO rides VALUES (1, 'ana', 'Lagos', 'done', 32), (2, 'ben', 'Lagos', 'done', 8), (3, 'cy', 'Accra', 'done', 20), (4, 'ana', 'Lagos', 'cancelled', 0), (5, 'dee', 'Accra', 'done', 15), (6, 'eli', 'Accra', 'done', 5), (7, 'fay', 'Nairobi', 'done', 30), (8, 'gus', 'Lagos', 'done', 10), (9, 'hal', 'Nairobi', 'done', 25), (10, 'ivy', 'Accra', 'cancelled', 0), (11, 'jo', 'Nairobi', 'cancelled', 0);`,
         starter: `SELECT city, COUNT(*) AS rides, SUM(fare) AS total
 FROM rides
 GROUP BY city;
@@ -514,9 +524,9 @@ HAVING COUNT(*) >= 3
 ORDER BY total DESC;
 `,
         tests: [
-          { id: "t1", description: "only cities with 3 done rides", assertionCode: `assert(!rows.some((r) => r.city === "Nairobi"), "Nairobi has only 2 done rides; its cancelled ride must not count");\nassertEqual(rows.map((r) => r.city), ["Accra", "Lagos"], "Accra and Lagos, biggest total first");` },
+          { id: "t1", description: "only cities with 3 done rides", assertionCode: `assert(!rows.some((r) => r.city === "Nairobi"), "Nairobi has only 2 done rides; its cancelled ride must not count");\nassertEqual(rows.map((r) => r.city), ["Lagos", "Accra"], "Lagos and Accra, biggest total first (ORDER BY total DESC)");` },
           { id: "t2", description: "ride counts skip cancellations", assertionCode: `assertEqual(rows.map((r) => r.rides), [3, 3], "Each of the two cities has 3 done rides");` },
-          { id: "t3", description: "totals", assertionCode: `assertEqual(rows.map((r) => r.total), [40, 30], "Accra's fares add up to 40, Lagos's to 30");` },
+          { id: "t3", description: "totals", assertionCode: `assertEqual(rows.map((r) => r.total), [50, 40], "Lagos's fares add up to 50, Accra's to 40");` },
         ],
         hints: ["Filter the cancelled rides with WHERE before grouping.", "Then `HAVING COUNT(*) >= 3` and `ORDER BY total DESC`."],
       },
@@ -566,7 +576,7 @@ ORDER BY student;
         tests: [
           { id: "t1", description: "a retake doesn't hurt", assertionCode: `assert(rows.some((r) => r.student === "mo"), "mo passed A1, B2 and C3 (A1 twice). Count DISTINCT codes, not rows");` },
           { id: "t2", description: "codes that aren't courses don't count", assertionCode: `assert(!rows.some((r) => r.student === "pe"), "pe has 3 different codes, but X9 isn't a course. Keep only codes that are in courses");` },
-          { id: "t3", description: "the exact list", assertionCode: `assertEqual(rows.map((r) => r.student), ["mo", "oz"], "mo and oz passed all three courses");` },
+          { id: "t3", description: "the exact list", assertionCode: `assertEqual(rows.map((r) => r.student), ["mo", "oz"], "mo and oz passed all three courses");` + finalOrderBy("student") },
         ],
         hints: ["COUNT(*) counts rows, so retakes inflate it. What counts different values?", "Filter with `WHERE code IN (SELECT code FROM courses)`, then compare `COUNT(DISTINCT code)` with `(SELECT COUNT(*) FROM courses)`."],
       },

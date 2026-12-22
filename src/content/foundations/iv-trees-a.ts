@@ -744,7 +744,7 @@ while stack:
       {
         kind: "explain",
         title: "DFS on any graph",
-        body: "The same seven nodes as a graph, with arrows from parent to child. Run DFS from **A** and watch the order: it goes down A, B, D before it backs up, just like the stack version. Then add an edge such as `E>C` and see how the order changes, with every node still visited once.",
+        body: "The same seven nodes as a graph, with arrows from parent to child. Run DFS from **A** and watch the order: it goes down A, B, D before it backs up, just like the stack version. Then add the edge `D>C` and run it again: C, F and G now come before E, and every node is still visited once.",
         widget: { type: "viz-lab", props: { sim: "dfs", input: "A>B, A>C, B>D, B>E, C>F, C>G\nA@50/10, B@28/45, C@72/45, D@15/85, E@40/85, F@60/85, G@85/85" } },
       },
       {
@@ -839,7 +839,9 @@ assert _r == [[1, -2, 4], [1, 3, -1]], f"expected [[1, -2, 4], [1, 3, -1]], got 
           { id: "t3", description: "a path must end at a leaf", assertionCode: `_r = paths_with_total(build([2, 3, None, 4]), 5)
 assert _r == [], f"2 + 3 = 5, but 3 is not a leaf; expected [], got {_r}"
 _r = paths_with_total(build([2, 3, None, 4]), 9)
-assert _r == [[2, 3, 4]], f"expected [[2, 3, 4]], got {_r}"` },
+assert _r == [[2, 3, 4]], f"expected [[2, 3, 4]], got {_r}"
+_r = paths_with_total(build([2, None, 3]), 2)
+assert _r == [], f"the root 2 has a right child, so it is not a leaf; expected [], got {_r}. A leaf has no left and no right child"` },
           { id: "t4", description: "empty and single trees", assertionCode: `_r = paths_with_total(build([7]), 7)
 assert _r == [[7]], f"expected [[7]], got {_r}"
 _r = paths_with_total(None, 0)

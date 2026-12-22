@@ -31,6 +31,9 @@ export function freshId(value: number, nodes: readonly LNode[]): string {
 /** What a node id shows: its value, or "null" for either null end. */
 export const labelOf = (id: string) => (id === NULL_ID || id === NULL_L ? "null" : id.split("#")[0]);
 
+/** What a pointer variable reads as in the vars table: the value of the node it is on, or "null". */
+export const ptrValue = (id: string | null | undefined): number | string => (id === null || id === undefined || id === NULL_ID || id === NULL_L ? "null" : Number(labelOf(id)));
+
 /** Nodes for a list of values, ids made unique as above. */
 export function makeNodes(values: number[]): LNode[] {
   const out: LNode[] = [];

@@ -71,7 +71,7 @@ export const ivHardLessonsA: ConceptLesson[] = [
       {
         kind: "explain",
         title: "Draw the calls",
-        body: "A **recursion tree** draws every call as a node, with the calls it makes as its children. Two questions about it answer most \"what does this recursion cost?\" questions:\n\n1. **How many nodes?** Each call does some work of its own, so the total is the sum over all nodes.\n2. **How much work per level?** Add up each row of the tree; then add up the rows.\n\nA function that calls itself twice on `n - 1` and `n - 2` has a tree that roughly doubles per level, so it makes about **1.6ⁿ** calls: exponential. Most of those calls repeat work, and **memoisation** (remember each answer) cuts the tree down to one node per distinct argument.\n\n**How to spot it:** *\"what's the time complexity of this recursive function?\"*, a divide-and-conquer design (split, solve the parts, combine), or a recursion that seems to recompute the same thing.",
+        body: "A **recursion tree** draws every call as a node, with the calls it makes as its children. Two questions about it answer most \"what does this recursion cost?\" questions:\n\n1. **How many nodes?** Each call does some work of its own, so the total is the sum over all nodes.\n2. **How much work per level?** Add up each row of the tree; then add up the rows.\n\nA function that calls itself twice on `n - 1` and `n - 2` has a tree that roughly doubles per level, so it makes about **1.6ⁿ** calls: exponential. Most of those calls repeat work, and **memoisation** (remember each answer) works out each distinct argument only once; every repeat is a quick look-up.\n\n**How to spot it:** *\"what's the time complexity of this recursive function?\"*, a divide-and-conquer design (split, solve the parts, combine), or a recursion that seems to recompute the same thing.",
       },
       {
         kind: "question",
@@ -88,12 +88,12 @@ export const ivHardLessonsA: ConceptLesson[] = [
               { tree: { roles: { sorted: ["w1a", "w0a", "w2a", "w1b", "w3"], compare: ["w2b"] }, badges: { w2a: "=2", w1b: "=1", w3: "=3" } }, line: 4, stacks: [{ label: "call stack", items: [4, 2] }], note: "ways(3) = 2 + 1 = 3. Now ways(4) makes its second call, ways(2).", pick: { prompt: "Which finished call already worked out this same answer? Tap it.", answer: "w2a" } },
               { tree: { roles: { sorted: ["w1a", "w0a", "w2a", "w1b", "w3"], removed: ["w2b", "w1c", "w0b"] }, badges: { w2a: "=2", w3: "=3", w2b: "=2" } }, line: 4, stacks: [{ label: "call stack", items: [4, 2] }], note: "The second ways(2) redoes everything: 3 calls for an answer we already had." },
               { tree: { roles: { pivot: ["w4"] }, badges: { w3: "=3", w2b: "=2" } }, line: 4, stacks: [{ label: "call stack", items: [4] }], note: "Only ways(4) is left on the stack.", pick: { prompt: "Which call returned just before ways(4) does?", answer: "w2b" } },
-              { tree: { roles: { found: ["w4"], sorted: ["w3", "w2b", "w2a", "w1b", "w1a", "w0a", "w1c", "w0b"] }, badges: { w4: "=5", w3: "=3", w2b: "=2" } }, line: 4, stacks: [{ label: "call stack", items: [] }], vars: { calls: 9, memo: 5 }, note: "ways(4) = 3 + 2 = **5** after 9 calls. With memoisation each n is computed once: 5 calls, O(n)." },
+              { tree: { roles: { found: ["w4"], sorted: ["w3", "w2b", "w2a", "w1b", "w1a", "w0a", "w1c", "w0b"] }, badges: { w4: "=5", w3: "=3", w2b: "=2" } }, line: 4, stacks: [{ label: "call stack", items: [] }], vars: { calls: 9, memo: 5 }, note: "ways(4) = 3 + 2 = **5** after 9 calls. With memoisation each of the 5 values of n is worked out once: 7 calls, 2 of them look-ups. That's O(n)." },
             ],
           },
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer all three picks.", hint: "Calls run depth first: a call finishes only after both of its children have." },
-        explanation: "The tree has a node for every call, and the repeated subtrees are wasted work. For ways(30) the tree has over 2.6 million nodes; memoised, it has 31.",
+        explanation: "The tree has a node for every call, and the repeated subtrees are wasted work. For ways(30) the tree has over 2.6 million nodes; with a memo, only 31 values are ever worked out.",
       },
       {
         kind: "explain",
@@ -213,7 +213,7 @@ tree_work(2, 2, 8)    # 8 + 2*4 + 4*2 + 8*1 = 32
         kind: "recap",
         points: [
           "A **recursion tree** has a node per call; total cost = the sum over nodes, or over levels.",
-          "Two calls on n − 1 and n − 2 make ~1.6ⁿ calls; **memoisation** leaves one per distinct argument.",
+          "Two calls on n − 1 and n − 2 make ~1.6ⁿ calls; **memoisation** works out each distinct argument once.",
           "**Master theorem** for `aT(n/b) + nᵈ`: compare a with bᵈ. Less: Θ(nᵈ). Equal: Θ(nᵈ log n). More: Θ(n^(log_b a)).",
           "It only handles division. For `T(n − 1)` or uneven splits, draw the tree and sum the levels.",
         ],
@@ -272,7 +272,7 @@ def cross(o, a, b):
       {
         kind: "question",
         title: "Wrap your own points",
-        body: "Run the hull on the same eight points, then drag in a ninth far outside and run it again. Try the Graham scan toggle too: it sorts by angle instead of by x.",
+        body: "Run the hull on the same eight points, then add a ninth far outside (type `, 95 95` at the end of the list) and run it again. Try the Graham scan toggle too: it sorts by angle instead of by x.",
         widget: {
           type: "viz-lab",
           props: {
@@ -468,7 +468,7 @@ if (y1 > py) != (y2 > py):
           },
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer all three picks.", hint: "For the term, x1·y2 is biggest when x is large and the edge ends high. For inside, count edges crossed by a ray to the right." },
-        explanation: "The shoelace terms are signed areas of triangles from the origin; the negative ones cancel the parts outside the polygon. The dent at D is why P, in the notch, is outside even though it's between A and C.",
+        explanation: "The shoelace terms are signed areas of triangles from the origin; the negative ones cancel the parts outside the polygon. The dent at D is why P, in the notch, is outside even though it sits between C and E.",
       },
       {
         kind: "question",
@@ -480,11 +480,11 @@ if (y1 > py) != (y2 > py):
             sim: "polygon",
             input: "10 10, 70 10, 70 60, 40 30, 10 60",
             allow: ["area", "perimeter", "convex", "inside"],
-            task: "This is the notched polygon scaled by 10. Compute its area, then test Q = (40, 50), the point in the notch, with **Inside**.",
+            task: "This is the notched polygon scaled by 10. Compute its area, then test Q = (40, 50), the point in the notch, with **Is Q inside?**",
           },
         },
-        question: { type: "widget", goal: { ran: "inside" }, prompt: "Run the inside test once.", hint: "Set Q to (40, 50) and press **Inside**." },
-        explanation: "Scaling every coordinate by 10 scales the area by 100. The ray from (40, 50) crosses two edges of the notch, so the point is outside, just like P in the trace.",
+        question: { type: "widget", goal: { ran: "inside" }, prompt: "Run the inside test once.", hint: "Set Q x to 40 and Q y to 50, then press **Is Q inside?**" },
+        explanation: "Scaling every coordinate by 10 scales the area by 100. The ray from (40, 50) crosses two edges, one side of the notch and then the outer right side, so the point is outside, just like P in the trace.",
       },
       {
         kind: "question",

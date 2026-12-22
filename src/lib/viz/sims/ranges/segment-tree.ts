@@ -255,6 +255,7 @@ function updateFrames(s: State, i: number, v: number): { frames: VizFrame[]; sta
   const w = work(s);
   const frames: VizFrame[] = [];
   const path: number[] = [];
+  const pushed: string[] = []; // off-path children that took a pushed tag
   let touched = 1;
   frames.push(frame(w, `Set a[${i}] = ${v}: walk down to leaf ${i}, then fix every node on the way back up.`, {}, { line: 1, roles: { compare: [i] } }));
   const go = (k: number, l: number, r: number) => {
@@ -264,6 +265,7 @@ function updateFrames(s: State, i: number, v: number): { frames: VizFrame[]; sta
       frames.push(frame(w, `Leaf ${i} is now ${v}.`, { swap: [k], done: path.slice() }, { line: 2, roles: { swap: [i] } }));
       return;
     }
+    if (w.tag[k]) pushed.push(i <= mid(l, r) ? rangeText(mid(l, r) + 1, r) : rangeText(l, mid(l, r)));
     pushFrame(frames, w, k, l, r, 3, { done: path.slice() });
     frames.push(frame(w, `${i} is in ${rangeText(l, r)}, so it is in the ${i <= mid(l, r) ? "left" : "right"} half: go ${i <= mid(l, r) ? "left" : "right"}.`, { compare: [k], done: path.slice() }, { line: 4, roles: { compare: [i] } }));
     path.push(k);
@@ -276,18 +278,19 @@ function updateFrames(s: State, i: number, v: number): { frames: VizFrame[]; sta
     frames.push(frame(w, `Recompute ${rangeText(l, r)} from its children: ${before === w.val[k] ? `still ${w.val[k]}` : `${before} becomes ${w.val[k]}`}.`, { swap: [k], compare: [2 * k, 2 * k + 1], done: path.slice() }, { line: 5 }));
   };
   go(1, 0, w.n - 1);
-  frames.push(frame(w, `Done: only the ${touched === 1 ? "one node" : `${touched} nodes`} on the path from leaf ${i} to the root changed.`, {}, { roles: { swap: [i] } }));
+  frames.push(frame(w, `Done: ${touched === 1 ? "the one node" : `the ${touched} nodes`} on the path from leaf ${i} to the root ${touched === 1 ? "was" : "were"} updated.${pushed.length ? ` Off the path, only node${pushed.length === 1 ? "" : "s"} ${pushed.join(", ")} changed, by taking a tag pushed down.` : " No other node changed."}`, {}, { roles: { swap: [i] } }));
   return { frames, state: finish(w) };
 }
 
-function addFrames(s: State, ql: number, qr: number, d: number): { frames: VizFrame[]; state: State; tagged: number } {
+function addFrames(s: State, ql: number, qr: number, d: number): { frames: VizFrame[]; state: State; waiting: number } {
   const w = work(s);
   const frames: VizFrame[] = [];
   const done: number[] = [];
-  let tagged = 0;
+  let visited = 0;
   const each = w.mode === "sum" ? " for each of its elements" : "";
   frames.push(frame(w, `Add ${d} to a[${ql}..${qr}]. Nodes inside the range take it now and leave a tag for their children.`, {}, { line: 1, range: [ql, qr] }));
   const go = (k: number, l: number, r: number) => {
+    visited++;
     if (qr < l || r < ql) {
       done.push(k);
       frames.push(frame(w, `${rangeText(l, r)} is outside the range: nothing changes there.`, { done: done.slice() }, { line: 2, range: [ql, qr] }));
@@ -296,10 +299,7 @@ function addFrames(s: State, ql: number, qr: number, d: number): { frames: VizFr
     if (ql <= l && r <= qr) {
       const before = w.val[k];
       w.val[k] += w.mode === "sum" ? d * (r - l + 1) : d;
-      if (l !== r) {
-        w.tag[k] += d;
-        tagged++;
-      }
+      if (l !== r) w.tag[k] += d;
       done.push(k);
       frames.push(
         frame(
@@ -321,10 +321,13 @@ function addFrames(s: State, ql: number, qr: number, d: number): { frames: VizFr
   };
   go(1, 0, w.n - 1);
   for (let x = ql; x <= qr; x++) w.values[x] += d;
+  const waiting = w.tag.filter((x) => x !== 0).length;
+  const places = qr - ql + 1;
+  const total = nodeRanges(w.n).length;
   frames.push(
-    frame(w, `The array changed in ${qr - ql + 1} places but the tree touched few nodes; ${tagged ? `${tagged} tag${tagged === 1 ? " waits" : "s wait"} to be pushed later` : "no tags were needed"}.`, {}, { range: [ql, qr], roles: { swap: Array.from({ length: qr - ql + 1 }, (_, x) => ql + x) } }),
+    frame(w, `The array changed in ${places} place${places === 1 ? "" : "s"}, visiting ${visited} of the tree's ${total} node${total === 1 ? "" : "s"}. ${waiting ? `${waiting} tag${waiting === 1 ? " waits" : "s wait"} in the tree to be pushed later` : "No tags are waiting"}.`, {}, { range: [ql, qr], roles: { swap: Array.from({ length: places }, (_, x) => ql + x) } }),
   );
-  return { frames, state: finish(w), tagged };
+  return { frames, state: finish(w), waiting };
 }
 
 // ── params ──
@@ -429,7 +432,7 @@ export default defineSim<State, number[]>({
         if (d === 0) return { frames: [], state: s, error: "Adding 0 changes nothing: pick another amount." };
         if (s.values.slice(l, r + 1).some((x) => Math.abs(x + d) > LIMIT)) return { frames: [], state: s, error: `Keep values between -${LIMIT} and ${LIMIT}.` };
         const out = addFrames(s, l, r, d);
-        return { frames: out.frames, state: out.state, result: `${signed(d)} on [${l}, ${r}], ${out.tagged} tag${out.tagged === 1 ? "" : "s"} left` };
+        return { frames: out.frames, state: out.state, result: `${signed(d)} on [${l}, ${r}], ${out.waiting} tag${out.waiting === 1 ? "" : "s"} left` };
       },
     },
     {

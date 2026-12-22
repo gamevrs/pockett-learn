@@ -350,7 +350,7 @@ def sub_hash(i, L):                       # hash of s[i:i + L]
       {
         kind: "code",
         title: "The longest echo",
-        body: "Write `longest_repeat(s)`: the length of the longest substring that appears at least twice in `s` (the two copies may overlap). Return 0 if no character repeats.\n\nUse binary search on the length and prefix hashes with `M = 2**61 - 1`. The last test is a 3,060-character DNA string: checking every length one by one with slices is far too slow.\n\n" +
+        body: "Write `longest_repeat(s)`: the length of the longest substring that appears at least twice in `s` (the two copies may overlap). Return 0 if no character repeats.\n\nUse binary search on the length and prefix hashes with `M = 2**61 - 1`. If a length repeats, every shorter length repeats too, so binary search needs only about 12 checks for the last test, a 3,060-character DNA string.\n\n" +
           py(`
 longest_repeat("banana")   # 3: "ana" appears at 1 and at 3
 longest_repeat("abcd")     # 0
@@ -553,7 +553,7 @@ def kmp_search(text, pattern):
 `,
         tests: [
           { id: "t1", description: "the prefix function", assertionCode: `_r = prefix_function("aabaaab")\nassert _r == [0, 1, 0, 1, 2, 2, 3], f"expected [0, 1, 0, 1, 2, 2, 3], got {_r}"\n_r = prefix_function("abcabcab")\nassert _r == [0, 0, 0, 1, 2, 3, 4, 5], f"expected [0, 0, 0, 1, 2, 3, 4, 5], got {_r}"` },
-          { id: "t2", description: "matches after a fallback", assertionCode: `_r = kmp_search("aabaaabaaab", "aaab")\nassert _r == [3, 7], f"aaab starts at 3 and 7, got {_r}"` },
+          { id: "t2", description: "matches after a fallback", assertionCode: `_r = kmp_search("aabaaabaaab", "aaab")\nassert _r == [3, 7], f"aaab starts at 3 and 7, got {_r}"\n_r = kmp_search("axb", "ab")\nassert _r == [], f"x comes between a and b, so 'ab' is not in 'axb': expected [], got {_r}. On a mismatch, fall back with k = pi[k - 1] before you compare again"\n_r = kmp_search("abacabab", "abab")\nassert _r == [4], f"abab starts only at 4, got {_r}"` },
           { id: "t3", description: "overlapping matches", assertionCode: `_r = kmp_search("aaaaa", "aa")\nassert _r == [0, 1, 2, 3], f"after a match, fall back with pi so overlaps are found: expected [0, 1, 2, 3], got {_r}"` },
           { id: "t4", description: "whole text, and no match", assertionCode: `_r = kmp_search("abc", "abc")\nassert _r == [0], f"expected [0], got {_r}"\n_r = kmp_search("abc", "d")\nassert _r == [], f"expected [], got {_r}"\n_r = kmp_search("ab", "abc")\nassert _r == [], f"a pattern longer than the text can't match: expected [], got {_r}"` },
         ],
@@ -660,7 +660,7 @@ s = banana
               { array: [1, 0, 2, 0, 2, 0], line: 1, vars: { k: 1 }, note: "Rank by the first letter: a = 0, b = 1, n = 2." },
               { line: 3, vars: { k: 1, pairs: "(1,0) (0,2) (2,0) (0,2) (2,0) (0,-1)" }, note: "Pair each rank with the rank 1 place later; position 5 runs off the end and gets −1.", pick: { prompt: "Which position has the smallest pair, so rank 0?", answer: 5 } },
               { array: [2, 1, 3, 1, 3, 0], highlight: [5], line: 4, vars: { k: 2 }, note: "Sorted pairs: (0,−1) → 0; (0,2) at 1 and 3 → 1; (1,0) → 2; (2,0) at 2 and 4 → 3. These rank the first **2** letters." },
-              { line: 3, highlight: [1, 3], vars: { k: 2, pairs: "(2,3) (1,1) (3,1) (1,0) (3,-1) (0,-1)" }, note: "Positions 1 and 3 are tied (`an`). Now pair with the rank 2 places later.", pick: { prompt: "Which of positions 1 and 3 is smaller now?", answer: 3 } },
+              { line: 3, highlight: [1, 3], vars: { k: 2, pairs: "(2,3) (1,1) (3,3) (1,0) (3,-1) (0,-1)" }, note: "Positions 1 and 3 are tied (`an`). Now pair with the rank 2 places later.", pick: { prompt: "Which of positions 1 and 3 is smaller now?", answer: 3 } },
               { array: [3, 2, 5, 1, 4, 0], highlight: [3, 1], line: 4, vars: { k: 4 }, note: "(1,0) < (1,1), so position 3 (`ana`) comes before 1 (`anana`). All ranks differ: stop." },
               { array: [5, 3, 1, 0, 4, 2], line: 5, vars: { SA: "5 3 1 0 4 2", LCP: "1 3 0 0 2" }, note: "Reading positions by rank gives the suffix array **5 3 1 0 4 2**: a, ana, anana, banana, na, nana. Kasai then gives LCP 1 3 0 0 2." },
               { done: [0, 1, 2, 3, 4, 5], line: 5, vars: { substrings: "21 − 6 = 15", "longest repeat": "3 (ana)" }, note: "banana has 6 × 7 / 2 = 21 substring positions; the LCPs add up to 6 duplicates: **15** distinct substrings. The biggest LCP, 3, is the longest repeat." },

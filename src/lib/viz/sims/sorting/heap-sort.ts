@@ -151,7 +151,7 @@ export default defineSim<State, number[]>({
   keywords: ["heapsort", "binary heap", "max-heap", "sift down", "heapify", "build heap"],
   complexity: [
     { label: "Build the heap", value: "O(n)", note: "Most nodes are near the bottom and sift only a little." },
-    { label: "Time", value: "O(n log n)", note: "Best, average and worst case: n extractions, each a sift of height log n." },
+    { label: "Time", value: "O(n log n)", note: "n extractions, each a sift of up to log n levels: best (distinct values), average and worst case. If all values are equal, every sift stops at once: O(n)." },
     { label: "Extra space", value: "O(1)", note: "The heap lives inside the array." },
     { label: "Stable", value: "No", note: "Swaps with the root can pass equal values." },
   ],

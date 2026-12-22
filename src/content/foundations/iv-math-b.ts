@@ -171,7 +171,7 @@ export const mathLessonsB: ConceptLesson[] = [
         tests: [
           { id: "t1", description: "an unsorted odd-length list", assertionCode: `_r = summary([3, 1, 2])\nassert _r is not None and tuple(_r) == (2, 2, 1), f"summary([3, 1, 2]) should be (2.0, 2, 1): sort before taking the middle, and ties go to the smallest. Got {_r}"` },
           { id: "t2", description: "an even-length list", assertionCode: `_r = summary([4, 1, 3, 2])\nassert _r is not None and tuple(_r) == (2.5, 2.5, 1), f"summary([4, 1, 3, 2]) should be (2.5, 2.5, 1), got {_r}"` },
-          { id: "t3", description: "negatives and a clear mode", assertionCode: `_r = summary([-2, 7, -2, 1])\nassert _r is not None and tuple(_r) == (1, -0.5, -2), f"summary([-2, 7, -2, 1]) should be (1.0, -0.5, -2), got {_r}"` },
+          { id: "t3", description: "negatives and a clear mode", assertionCode: `_r = summary([-2, 7, -2, 1])\nassert _r is not None and tuple(_r) == (1, -0.5, -2), f"summary([-2, 7, -2, 1]) should be (1.0, -0.5, -2), got {_r}"\n_r = summary([1, 7, 7])\nassert _r is not None and tuple(_r) == (5, 7, 7), f"summary([1, 7, 7]) should be (5.0, 7, 7): 7 appears twice, so it is the mode, not the smallest value. Got {_r}"` },
           { id: "t4", description: "one value", assertionCode: `_r = summary([5])\nassert _r is not None and tuple(_r) == (5, 5, 5), f"summary([5]) should be (5.0, 5, 5), got {_r}"` },
         ],
         hints: ["Sort a copy first: `s = sorted(nums)`. For an even length n the middle values are `s[n // 2 - 1]` and `s[n // 2]`.", "Count with a dict, find the top count, then take `min` of the values with that count."],
@@ -258,7 +258,7 @@ i = bisect.bisect_right(prefix, x)               # 0 with prob 1/10, 1 with 3/10
           feedback: { 1: "It makes n swaps, one more than Fisher–Yates.", 2: "Even with a perfect random source it's biased.", 3: "The first card moves in many runs." },
           hint: "Each ordering collects a whole number of the equally likely runs. Can 27 runs be shared equally among 6 orderings?",
         },
-        explanation: "Each ordering gets a whole number of the 27 runs, and 27 / 6 is not a whole number, so some orderings get 5 runs and others 4. In general nⁿ is not divisible by n!, so the bias never goes away.",
+        explanation: "Each ordering gets a whole number of the 27 runs, and 27 / 6 is not a whole number, so some orderings get 5 runs and others 4. For any n of 3 or more, nⁿ is not divisible by n!, so the bias never goes away.",
       },
       {
         kind: "question",

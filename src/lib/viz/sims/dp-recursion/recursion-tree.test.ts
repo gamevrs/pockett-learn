@@ -164,6 +164,7 @@ export default function test(t: VizTestKit) {
     t.equal(memo.result, `${root.label} = ${m.value}, ${m.calls} calls, ${tree.length - m.calls} saved`, `${name}: memo result`);
     const end = memo.frames[memo.frames.length - 1];
     t.equal(end.vars, { calls: m.calls, "memo hits": m.hits, "calls saved": tree.length - m.calls }, `${name}: final counters`);
+    t.check(m.hits === 0 || !end.note?.includes("No subproblem repeats"), `${name}: with memo hits, the summary doesn't deny repeats (${end.note})`);
     t.equal(m.distinct.length, new Set(tree.map((n) => n.label)).size, `${name}: memo work = different subproblems`);
     const g = end.graph!;
     t.equal(g.nodes!.map((n) => n.id).sort(), [...m.distinct].sort(), `${name}: one DAG node per subproblem`);

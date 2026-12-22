@@ -107,7 +107,15 @@ function addFrames(s: ArrayListState, i: number, x: number): VizFrame[] {
   slots = slots.slice();
   slots[i] = x;
   frames.push(frame(slots, n, `Write ${x} into index ${i}.`, { swap: [i] }, { line: 7 }));
-  frames.push(frame(slots, n + 1, `Size is now ${n + 1}. ${n - i === 0 ? "No value moved, so this add was O(1)." : `${n - i} value${n - i === 1 ? "" : "s"} moved, so adding near the front costs O(n).`}`, { sorted: [i] }, { line: 8 }));
+  const grew = n === s.slots.length;
+  const shifted = `${n - i} value${n - i === 1 ? "" : "s"} shifted${grew ? `, on top of the ${n} copies into the bigger array` : ""}`;
+  const cost =
+    n - i > 0
+      ? `${shifted}. The nearer the front you add, the more there is to shift: O(n - i) for index i.`
+      : grew
+        ? `Nothing shifted, but this add copied all ${n} values into the bigger array: O(n) this time, O(1) amortised over many adds.`
+        : "No value moved, so this add was O(1).";
+  frames.push(frame(slots, n + 1, `Size is now ${n + 1}. ${cost}`, { sorted: [i] }, { line: 8 }));
   return frames;
 }
 
@@ -170,7 +178,7 @@ export default defineSim<ArrayListState, number[]>({
     { label: "Add or remove at the back", value: "O(1) amortised", note: "A resize copies n values, but doubling makes resizes rare: n appends cost O(n) in total." },
     { label: "Add or remove at index i", value: "O(n - i)", note: "Every value after i shifts by one cell." },
     { label: "Find a value", value: "O(n)", note: "A scan from the front." },
-    { label: "Space", value: "O(n)", note: "At most about twice the values in use." },
+    { label: "Space", value: "O(n)", note: `The array never shrinks: it stays under twice the largest size reached, with ${MIN_CAP} cells at least.` },
   ],
   input: numbersInput({
     label: "Starting values",

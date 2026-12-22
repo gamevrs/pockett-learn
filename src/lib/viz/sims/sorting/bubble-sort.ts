@@ -124,7 +124,7 @@ export default defineSim<State, number[]>({
     ],
   }),
   init: (values) => ({ values }),
-  view: (s) => ({ array: s.values.slice(), bars: true, note: `${s.values.length} values, not sorted yet. Press Sort to watch the passes.` }),
+  view: (s) => ({ array: s.values.slice(), bars: true, note: `${s.values.length} values. Press Sort to watch the passes.` }),
   snapshot: (s) => s.values,
   ops: [
     {

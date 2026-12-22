@@ -94,6 +94,7 @@ function scan(points: Pt[], order: Pt[], start: Pt[], m: Omit<Marks, "chain">, l
   const chain = start.slice();
   for (const p of order) {
     let kept: string | null = null;
+    let popped = false;
     while (chain.length >= 2) {
       const a = chain[chain.length - 2];
       const b = chain[chain.length - 1];
@@ -116,14 +117,20 @@ function scan(points: Pt[], order: Pt[], start: Pt[], m: Omit<Marks, "chain">, l
       );
       m.popped.add(b.id);
       chain.pop();
+      popped = true;
     }
+    const under = chain[chain.length - 1];
     chain.push(p);
     m.popped.delete(p.id);
     frames.push(
       hullFrame(
         points,
         { ...m, chain: chain.slice() },
-        kept ? `Push ${p.id} on top of ${kept}.` : `Push ${p.id}${chain.length <= 2 ? ": a turn needs three points, so nothing to test yet." : "."}`,
+        kept
+          ? `Push ${p.id} on top of ${kept}.`
+          : popped
+            ? `Push ${p.id} on top of ${under.id}: with only ${under.id} left there, no turn was left to test.`
+            : `Push ${p.id}: a turn needs three points, so nothing to test yet.`,
         lines.push,
         label,
       ),
@@ -374,7 +381,9 @@ export default defineSim<State, VizPoint[]>({
           const distinct = new Set(pts.map((p) => `${p.x} ${p.y}`)).size === 3;
           const inRange = pts.every((p) => p.x >= 0 && p.x <= 24 && p.y >= 0 && p.y <= 24);
           const apart = pts.every((p, i) => pts.every((q, j) => i === j || Math.hypot((p.x - q.x) * 3.5, (p.y - q.y) * 3.5 * 0.62) >= 11));
-          if (distinct && inRange && apart && (difficulty !== 1 || cross(a, b, c) !== 0)) break;
+          // on one line but doubling back at B: neither a turn nor "straight on"
+          const back = cross(a, b, c) === 0 && (b.x - a.x) * (c.x - b.x) + (b.y - a.y) * (c.y - b.y) < 0;
+          if (distinct && inRange && apart && (difficulty !== 1 || cross(a, b, c) !== 0) && (difficulty === 3 || !back)) break;
           if (k > 200) {
             [a, b, c] = [
               { id: "A", x: 1, y: 1 },

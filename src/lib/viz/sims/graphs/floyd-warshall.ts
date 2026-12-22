@@ -135,7 +135,9 @@ function runFrames(g: VizGraph): { frames: VizFrame[]; d: number[][]; names: str
       if (d[i][k] === Infinity) continue;
       for (let j = 0; j < n; j++) {
         if (d[k][j] === Infinity) continue;
-        const via = d[i][k] + d[k][j];
+        // read both parts before writing: when k is i or j, the written cell is one of them
+        const [ik, kj] = [d[i][k], d[k][j]];
+        const via = ik + kj;
         const better = via < d[i][j];
         // i == k or j == k can only improve when dist[k][k] < 0, and i == j only when a negative cycle shows up, so quiet checks there are skipped
         if ((i === k || j === k || i === j) && !better) continue;
@@ -144,7 +146,7 @@ function runFrames(g: VizGraph): { frames: VizFrame[]; d: number[][]; names: str
         const roles = { compare: i === j ? [I] : [I, J], pivot: [K] };
         const route = i === j ? `${I} → ${K} → ${I}` : `${I} → ${K} → ${J}`;
         if (!better) {
-          frames.push(snap(`${route} costs ${d[i][k]} + ${d[k][j]} = ${via}, not less than ${fmt(d[i][j])}: keep ${fmt(d[i][j])}.`, 5, [cell(i, j, "active"), ...operands], roles, { k: K, i: I, j: J }));
+          frames.push(snap(`${route} costs ${ik} + ${kj} = ${via}, not less than ${fmt(d[i][j])}: keep ${fmt(d[i][j])}.`, 5, [cell(i, j, "active"), ...operands], roles, { k: K, i: I, j: J }));
           continue;
         }
         const old = d[i][j];
@@ -154,7 +156,7 @@ function runFrames(g: VizGraph): { frames: VizFrame[]; d: number[][]; names: str
           snap(
             i === j
               ? `${route} costs ${via}, below 0: a round trip from ${I} that adds up to less than nothing, so there is a negative cycle.`
-              : `${route} costs ${d[i][k]} + ${d[k][j]} = ${via}, less than ${fmt(old)}: going through ${K} is shorter, so write ${via}.`,
+              : `${route} costs ${ik} + ${kj} = ${via}, less than ${fmt(old)}: going through ${K} is shorter, so write ${via}.`,
             6,
             [cell(i, j, "active"), ...operands],
             { swap: i === j ? [I] : [I, J], pivot: [K] },

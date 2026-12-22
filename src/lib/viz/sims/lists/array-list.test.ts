@@ -138,4 +138,9 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, [a.join(" ")], `after-ops on ${values}`);
     }
   }
+
+  // the closing note counts the copies of a resize
+  const grew = t.run(t.init("12, 7, 30, 4"), "add-back", { x: 25 }).frames.at(-1)!.note;
+  t.check(grew.includes("copied all 4") && !grew.includes("so this add was O(1)"), `add-back into a full array is not called O(1): ${grew}`);
+  t.check(t.run(t.init("12, 7, 30"), "add-back", { x: 25 }).frames.at(-1)!.note.includes("so this add was O(1)"), "add-back with room is O(1)");
 }

@@ -299,17 +299,18 @@ for u, v in edges:
       {
         kind: "question",
         title: "Build and improve a tour",
-        body: "Run the TSP simulator: build a nearest-neighbour tour, then improve it with 2-opt and watch crossing edges disappear.",
+        body: "Build a nearest-neighbour tour of six cities. It ends up crossing itself once. With **Then 2-opt** on, the simulator goes on to remove the crossing by swapping two edges.",
         widget: {
           type: "viz-lab",
           props: {
             sim: "tsp",
-            allow: ["heuristic"],
-            task: "Build a nearest-neighbour tour and compare its length with the best tour.",
+            input: "15 10, 90 90, 30 45, 70 10, 50 10, 90 25",
+            allow: ["heuristic", "compare"],
+            task: "Run **Nearest neighbour** from P1 and watch 2-opt remove the crossing, then press **Compare** to see how both tours measure up to the best.",
           },
         },
-        question: { type: "widget", goal: { ran: "heuristic" }, prompt: "Build a nearest-neighbour tour once.", hint: "Press the nearest-neighbour button and step through the choices." },
-        explanation: "Nearest neighbour is greedy: early cheap steps can force one long jump at the end. 2-opt repairs exactly that by reversing a stretch of the tour.",
+        question: { type: "widget", goal: { ran: "heuristic" }, prompt: "Build a nearest-neighbour tour once.", hint: "Press **Nearest neighbour** and step through the choices. Watch which cities are left for the end." },
+        explanation: "Nearest neighbour is greedy: it leaves P3 and P2 for last, so the trip home from P2 is a jump of 110 that crosses P6–P3, and the tour is 328 long. 2-opt swaps those two edges by reversing the stretch between them: 258, which is the best possible here. On other inputs 2-opt can stop a little above the best.",
       },
       {
         kind: "question",

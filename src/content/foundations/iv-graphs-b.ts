@@ -564,7 +564,7 @@ def roads_to_add(n, roads):
           { id: "t1", description: "a one-way chain needs one road back", assertionCode: `_r = roads_to_add(3, [(0, 1), (1, 2)])\nassert _r == 1, f"adding 2 -> 0 closes the chain into a loop: expected 1, got {_r}"` },
           { id: "t2", description: "already strongly connected", assertionCode: `_r = roads_to_add(4, [(0, 1), (1, 2), (2, 3), (3, 0)])\nassert _r == 0, f"a loop through every junction needs nothing: 0, got {_r}"\n_r = roads_to_add(1, [])\nassert _r == 0, f"a single junction needs nothing: 0, got {_r}"` },
           { id: "t3", description: "junctions with no roads", assertionCode: `_r = roads_to_add(3, [])\nassert _r == 3, f"3 isolated junctions need a loop of 3 roads, got {_r}"` },
-          { id: "t4", description: "sources and sinks", assertionCode: `_r = roads_to_add(6, [(0, 1), (1, 0), (1, 2), (2, 3), (3, 2), (4, 5)])\nassert _r == 2, f"components {{0,1}} and {{4}} have nothing coming in, {{2,3}} and {{5}} nothing going out: expected 2, got {_r}"` },
+          { id: "t4", description: "sources and sinks", assertionCode: `_r = roads_to_add(6, [(0, 1), (1, 0), (1, 2), (2, 3), (3, 2), (4, 5)])\nassert _r == 2, f"components {{0,1}} and {{4}} have nothing coming in, {{2,3}} and {{5}} nothing going out: expected 2, got {_r}"\n_r = roads_to_add(3, [(0, 1), (0, 2)])\nassert _r == 2, f"0 is the only source, but 1 and 2 are both sinks and each needs a road out: expected 2, got {_r}"\n_r = roads_to_add(3, [(0, 2), (1, 2)])\nassert _r == 2, f"2 is the only sink, but 0 and 1 are both sources and each needs a road in: expected 2, got {_r}"` },
         ],
         hints: ["Give each node its component number, then look at every road whose ends are in different components.", "Mark `has_out[comp[a]]` and `has_in[comp[b]]` for those roads; count the components missing each."],
       },
@@ -923,7 +923,7 @@ return path[::-1]
     return all(deg[v] == 0 or v in seen for v in range(n))
 `,
         tests: [
-          { id: "t1", description: "a triangle with a tail", assertionCode: `_r = can_trace(4, [(0, 1), (1, 2), (2, 0), (2, 3)])\nassert _r is True, f"two odd points (2 and 3): start at one, end at the other. Expected True, got {_r}"` },
+          { id: "t1", description: "a triangle with a tail", assertionCode: `_r = can_trace(4, [(0, 1), (1, 2), (2, 0), (2, 3)])\nassert _r is True, f"two odd points (2 and 3): start at one, end at the other. Expected True, got {_r}"\n_r = can_trace(3, [(1, 0), (2, 1)])\nassert _r is True, f"a line can be drawn in either direction, whichever point is written first: expected True, got {_r}"` },
           { id: "t2", description: "two separate triangles", assertionCode: `_r = can_trace(6, [(0, 1), (1, 2), (2, 0), (3, 4), (4, 5), (5, 3)])\nassert _r is False, f"all degrees are even, but the triangles aren't connected: expected False, got {_r}"` },
           { id: "t3", description: "four odd points", assertionCode: `_r = can_trace(5, [(0, 1), (0, 2), (0, 3), (0, 4)])\nassert _r is False, f"the four tips are odd, which needs two strokes: expected False, got {_r}"` },
           { id: "t4", description: "lonely points and empty drawings", assertionCode: `_r = can_trace(5, [(0, 1), (1, 2), (2, 0)])\nassert _r is True, f"points 3 and 4 have no lines and don't matter: expected True, got {_r}"\n_r = can_trace(3, [])\nassert _r is True, f"nothing to draw is trivially fine: expected True, got {_r}"` },

@@ -160,7 +160,7 @@ function perimeterFrames(points: Pt[]): VizFrame[] {
     const len = Math.hypot(b.x - a.x, b.y - a.y);
     total += len;
     frames.push(
-      polyFrame(points, `${a.id} → ${b.id}: √(${b.x - a.x}² + ${b.y - a.y}²) = ${fmt(len)}. Total so far ${fmt(total)}.`, {
+      polyFrame(points, `${a.id} → ${b.id}: √(${squared(b.x - a.x)} + ${squared(b.y - a.y)}) = ${fmt(len)}. Total so far ${fmt(total)}.`, {
         lit: [i],
         roles: { compare: [a.id, b.id] },
         line: 3,
@@ -180,6 +180,9 @@ export function convexity(points: Pt[]): { convex: boolean; dents: string[]; cro
   return { convex: !crossing && o !== 0 && dents.length === 0, dents, crossing };
 }
 
+/** A square written out, with brackets round a negative number. */
+const squared = (v: number) => (v < 0 ? `(${v})²` : `${v}²`);
+
 function convexFrames(points: Pt[]): { frames: VizFrame[]; convex: boolean } {
   const sum = shoelace2(points);
   const o = sgn(sum);
@@ -196,11 +199,11 @@ function convexFrames(points: Pt[]): { frames: VizFrame[]; convex: boolean } {
     badges[b.id] = s > 0 ? "left" : s < 0 ? "right" : "flat";
     const dent = o !== 0 && s === -o;
     if (dent) dents.push(b.id);
-    else good.push(b.id);
+    else if (o !== 0) good.push(b.id); // with no direction to compare to, no corner counts as good
     const lit = [(i - 1 + points.length) % points.length, i];
     const note = dent
       ? `At ${b.id} (${a.id} → ${b.id} → ${c.id}) cross = ${t}: it turns against the polygon's direction, so ${b.id} is a dent.`
-      : `At ${b.id} (${a.id} → ${b.id} → ${c.id}) cross = ${t}: ${s === 0 ? "straight on, a flat corner, which is fine" : `a ${s > 0 ? "left" : "right"} turn, the same way as the polygon`}.`;
+      : `At ${b.id} (${a.id} → ${b.id} → ${c.id}) cross = ${t}: ${s === 0 ? "straight on, a flat corner, which is fine" : `a ${s > 0 ? "left" : "right"} turn${o === 0 ? ", with no overall direction to compare it to" : ", the same way as the polygon"}`}.`;
     frames.push(
       polyFrame(points, note, {
         lit,
@@ -250,9 +253,10 @@ function convexFrames(points: Pt[]): { frames: VizFrame[]; convex: boolean } {
 
 function insideFrames(points: Pt[], q: XY, method: "ray" | "winding"): { frames: VizFrame[]; where: Where; w: number } {
   const Q = { id: "Q", x: q.x, y: 100 - q.y };
-  const far = { id: "∞", x: 99, y: 100 - q.y };
+  const atEdge = q.x >= 100; // no room to draw a ray, and nothing lies further right
+  const far = { id: "∞", x: 100, y: 100 - q.y };
   const ray: [string, string] = ["Q", "∞"];
-  const withQ = (rayOn: boolean, rayLit: boolean) => ({ nodes: rayOn ? [Q, far] : [Q], edges: rayOn ? [ray] : [], lit: rayLit ? [ray] : [] });
+  const withQ = (rayOn: boolean, rayLit: boolean) => ({ nodes: rayOn && !atEdge ? [Q, far] : [Q], edges: rayOn && !atEdge ? [ray] : [], lit: rayLit && !atEdge ? [ray] : [] });
   const frames: VizFrame[] = [];
   const hit = points.findIndex((p, i) => onSegment(q, p, next(points, i)));
   if (hit >= 0) {
@@ -268,7 +272,7 @@ function insideFrames(points: Pt[], q: XY, method: "ray" | "winding"): { frames:
     return { frames, where: "on the boundary", w: 0 };
   }
   frames.push(
-    polyFrame(points, `Q${xy(q)} is on no edge. Send a ray from Q straight to the right and look at each edge in turn.`, {
+    polyFrame(points, `Q${xy(q)} is on no edge. Send a ray from Q straight to the right${atEdge ? " (it leaves the grid at once, so it isn't drawn)" : ""} and look at each edge in turn.`, {
       more: withQ(true, true),
       roles: { pivot: ["Q"] },
       line: 2,
@@ -440,7 +444,7 @@ export default defineSim<State, VizPoint[]>({
       label: "Is Q inside?",
       params: [
         { id: "x", label: "Q x", kind: "number", min: 0, max: 100, default: (s: State) => Math.max(0, Math.round(s.points.reduce((t, p) => t + p.x, 0) / s.points.length) - 5) },
-        { id: "y", label: "Q y", kind: "number", min: 0, max: 100, default: (s: State) => Math.round(s.points.reduce((t, p) => t + p.y, 0) / s.points.length) + 1 },
+        { id: "y", label: "Q y", kind: "number", min: 0, max: 100, default: (s: State) => Math.min(100, Math.round(s.points.reduce((t, p) => t + p.y, 0) / s.points.length) + 1) },
         {
           id: "method",
           label: "Rule",

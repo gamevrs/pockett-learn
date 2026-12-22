@@ -157,4 +157,12 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, build(list, order).swaps, `build-swaps ${list} (${order})`);
     }
   }
+
+  // a node that sank to a leaf leaves the loop at "while i has a child", in both listings
+  const code = t.sim.code as Record<string, string[]>;
+  for (const [listing, out] of [["remove", t.run(t.init("9, 5, 7, 3"), "remove")], ["build", t.run(t.init("35, 12, 48, 7"), "flip")]] as const) {
+    const leaf = out.frames.filter((f) => f.note.includes("reached a leaf"));
+    t.check(leaf.length > 0 && leaf.every((f) => code[listing][f.line! - 1].includes("while i has a child")), `${listing}: the leaf frame highlights the loop condition`);
+  }
+  for (const q of t.questions("after-remove", 1, 5)) t.check(q.prompt.includes("tie"), "after-remove states the tie rule");
 }

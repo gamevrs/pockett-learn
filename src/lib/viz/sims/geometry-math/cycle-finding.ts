@@ -164,7 +164,7 @@ function floydFrames(p: Params): { frames: VizFrame[]; mu: number; lam: number }
         h,
         t === h
           ? `Both reach ${t}: T took ${mu} step${mu === 1 ? "" : "s"} from x0, so the loop starts at index μ = ${mu}.`
-          : `T steps to ${t}, H to ${h}. Not equal yet, so μ is more than ${mu - 1}.`,
+          : `T steps to ${t}, H to ${h}. Not equal yet, so μ is more than ${mu}.`,
         6,
         { mu, t, h },
         {
@@ -187,7 +187,7 @@ function floydFrames(p: Params): { frames: VizFrame[]; mu: number; lam: number }
     const h0 = h;
     h = f(h);
     lam++;
-    frames.push(snap(t, h, h === t ? `H is back at ${t} after ${lam} steps: the loop has length λ = ${lam}.` : `H steps to ${h}: λ is at least ${lam}.`, 9, { mu, lam, h }, { lit: [[h0, h]] }));
+    frames.push(snap(t, h, h === t ? `H is back at ${t} after ${lam} steps: the loop has length λ = ${lam}.` : `H steps to ${h}, not back at ${t} yet: λ is more than ${lam}.`, 9, { mu, lam, h }, { lit: [[h0, h]] }));
   }
   if (lam === 1) frames.push(snap(t, h, `f(${t}) = ${t}: one step lands H back on T, a fixed point, so λ = 1.`, 8, { mu, lam: 1, h }));
   frames.push(

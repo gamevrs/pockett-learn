@@ -326,7 +326,7 @@ export default defineSim<State, VizGraph>({
   keywords: ["scc", "tarjan", "kosaraju", "low link", "strongly connected", "condensation", "transpose graph"],
   complexity: [
     { label: "Time", value: "O(V + E)", note: "Tarjan: one DFS. Kosaraju: two DFS passes plus reversing the edges." },
-    { label: "Space", value: "O(V)", note: "Indexes, low-links and the stack (Tarjan), or the finish order (Kosaraju)." },
+    { label: "Space", value: "O(V) or O(V + E)", note: "Tarjan: O(V) for indexes, low-links and the stack. Kosaraju: O(V + E), because it also stores the reversed graph." },
     { label: "Output order", value: "Reverse topological (Tarjan)", note: "Kosaraju finds the SCCs in topological order instead." },
   ],
   input,

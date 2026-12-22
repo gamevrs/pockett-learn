@@ -448,7 +448,7 @@ export default defineSim<TfState, number[]>({
         ][answer];
         return {
           kind: "choice",
-          prompt: `You delete **${x}** from this 2-4 tree. What is the first repair needed?`,
+          prompt: `You delete **${x}** from this 2-4 tree.${succ ? " A key in an internal node is replaced by its successor (the next larger key)." : ""} What is the first repair needed?`,
           options: FIX_OPTIONS,
           answer,
           explanation: `${lead}After a key leaves its leaf, ${why}`,

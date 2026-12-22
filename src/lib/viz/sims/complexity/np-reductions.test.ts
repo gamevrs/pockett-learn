@@ -216,6 +216,7 @@ export default function test(t: VizTestKit) {
     for (const q of t.questions("chain-order", d, 40)) {
       const { target } = q.data as { target: string };
       const want = chain(target).map((k) => NAMES[k]);
+      t.check(q.prompt.includes("on the map"), "chain-order limits the chain to the map's arrows (others can be valid reductions too)");
       if (q.kind === "order") t.equal(q.answer, want, `chain-order to ${target}`);
       else {
         const valid = (q.options ?? []).map((o) => o.split(" → ").map(byName)).map((p) => p[0] === "SAT" && p[p.length - 1] === target && p.every((k, i) => i === 0 || isArrow(p[i - 1], k)));

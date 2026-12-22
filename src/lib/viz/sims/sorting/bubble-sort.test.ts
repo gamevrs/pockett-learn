@@ -68,4 +68,6 @@ export default function test(t: VizTestKit) {
       t.equal(q.options?.[q.answer as number], String(n), `passes answer for ${(q.data as { array: number[] }).array}`);
     }
   }
+
+  t.check(!t.sim.view(t.init("1, 2, 3")).note?.includes("not sorted"), "the opening note doesn't call a sorted list unsorted");
 }

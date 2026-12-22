@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { arrow, chainGraph, floatSpot, freshId, makeNodes, MAX_NODES, nextLinks, NULL_ID, values, type LNode } from "./_linked.ts";
+import { arrow, chainGraph, floatSpot, freshId, makeNodes, MAX_NODES, nextLinks, NULL_ID, ptrValue, values, type LNode } from "./_linked.ts";
 
 /**
  * Singly linked list with an optional tail pointer. Each node holds a value and a `next` pointer; `head` is the first
@@ -72,15 +72,19 @@ const CODE = {
 
 const tailOf = (s: SllState) => (s.useTail ? (s.nodes.at(-1)?.id ?? null) : undefined);
 
-function sllVars(s: { nodes: LNode[]; useTail: boolean }, extra: Record<string, string | number> = {}) {
-  return { size: s.nodes.length, head: s.nodes[0]?.value ?? "null", tail: s.useTail ? (s.nodes.at(-1)?.value ?? "null") : "(not kept)", ...extra };
+type Ptrs = Record<string, string | null | undefined>;
+
+/** The vars table. head and tail are read from the frame's pointers, so the table always agrees with the badges. */
+function sllVars(s: SllState, ptrs: Ptrs, extra: Record<string, string | number> = {}) {
+  return { size: s.nodes.length, head: ptrValue(ptrs.head), tail: s.useTail ? ptrValue(ptrs.tail) : "(not kept)", ...extra };
 }
 
 /** A frame of the list as it stands (the usual case): the chain, head/tail badges, plus extra pointers and marks. */
-function listFrame(s: SllState, note: string, o: { ptrs?: Record<string, string | null | undefined>; roles?: Roles<string>; activeEdges?: [string, string][]; line?: number; vars?: Record<string, string | number> } = {}): VizFrame {
+function listFrame(s: SllState, note: string, o: { ptrs?: Ptrs; roles?: Roles<string>; activeEdges?: [string, string][]; line?: number; vars?: Record<string, string | number> } = {}): VizFrame {
+  const ptrs: Ptrs = { head: s.nodes[0]?.id ?? null, tail: tailOf(s), ...o.ptrs };
   return {
-    graph: chainGraph({ order: s.nodes, nullNode: true, links: nextLinks(s.nodes), ptrs: { head: s.nodes[0]?.id ?? null, tail: tailOf(s), ...o.ptrs }, roles: o.roles, activeEdges: o.activeEdges }),
-    vars: sllVars(s, o.vars),
+    graph: chainGraph({ order: s.nodes, nullNode: true, links: nextLinks(s.nodes), ptrs, roles: o.roles, activeEdges: o.activeEdges }),
+    vars: sllVars(s, ptrs, o.vars),
     ...(o.line ? { line: o.line } : {}),
     note,
   };
@@ -121,9 +125,9 @@ function addFrames(s: SllState, i: number, x: number, kind: "add-front" | "add-b
   const base = { head: s.nodes[0]?.id ?? null, tail: tailOf(s) };
   const L = kind === "add-front" ? { make: 2, link: 3, head: 4, tail: 5, size: 6 } : kind === "add-back" ? { make: 2, link: 7, head: 3, tail: 8, size: 9 } : { make: 2, link: 6, head: 3, tail: 8, size: 9, prevLink: 7 };
   // draw the new node off the row; its next is null until it is linked (add-back keeps it null)
-  const pic = (links: [string, string][], note: string, line: number, ptrs: Record<string, string | null | undefined>, roles: Roles<string>, activeEdges: [string, string][] = []): VizFrame => ({
+  const pic = (links: [string, string][], note: string, line: number, ptrs: Ptrs, roles: Roles<string>, activeEdges: [string, string][] = []): VizFrame => ({
     graph: chainGraph({ order: s.nodes, nullNode: true, float: [{ node, ...spot }], links, ptrs, roles, activeEdges }),
-    vars: sllVars(s),
+    vars: sllVars(s, ptrs),
     line,
     note,
   });
@@ -195,18 +199,20 @@ function removeFrames(s: SllState, i: number, kind: "remove-front" | "remove-bac
   const final = { nodes: after, useTail: s.useTail };
   const chain = nextLinks(s.nodes);
   const base = { head: s.nodes[0].id, tail: tailOf(s) };
-  const g = (links: [string, string][], ptrs: Record<string, string | null | undefined>, roles: Roles<string>, activeEdges: [string, string][] = []) => chainGraph({ order: s.nodes, nullNode: true, links, ptrs: { ...base, ...ptrs }, roles, activeEdges });
+  const g = (links: [string, string][], ptrs: Ptrs, roles: Roles<string>, activeEdges: [string, string][] = []) => ({
+    graph: chainGraph({ order: s.nodes, nullNode: true, links, ptrs: { ...base, ...ptrs }, roles, activeEdges }),
+    vars: sllVars(s, { ...base, ...ptrs }),
+  });
   if (i === 0) {
     const L = kind === "remove-back" ? { head: 2 } : { head: kind === "remove-front" ? 3 : 2 };
-    if (kind === "remove-front") frames.push({ graph: g(chain, {}, { removed: [gone.id] }), vars: sllVars(s), line: 2, note: `Remove the head, ${gone.value}. Keep its value to return.` });
+    if (kind === "remove-front") frames.push({ ...g(chain, {}, { removed: [gone.id] }), line: 2, note: `Remove the head, ${gone.value}. Keep its value to return.` });
     const newHead = s.nodes[1]?.id ?? null;
     frames.push({
-      graph: g(chain, { head: newHead, ...(kind === "remove-back" && s.useTail ? { tail: null } : {}) }, { removed: [gone.id], ...(newHead ? { swap: [newHead] } : {}) }, [[gone.id, newHead ?? NULL_ID]]),
-      vars: sllVars(s),
+      ...g(chain, { head: newHead, ...(kind === "remove-back" && s.useTail ? { tail: null } : {}) }, { removed: [gone.id], ...(newHead ? { swap: [newHead] } : {}) }, [[gone.id, newHead ?? NULL_ID]]),
       line: L.head,
-      note: kind === "remove-back" ? `${gone.value} is the only node: head and tail both become null.` : newHead ? `Move head to ${gone.value}'s next, ${s.nodes[1].value}. Nothing points at ${gone.value} now, so it is gone: O(1).` : `${gone.value} was the only node, so head becomes null.`,
+      note: kind === "remove-back" ? `${gone.value} is the only node: ${s.useTail ? "head and tail both become null" : "head becomes null (no tail is kept)"}.` : newHead ? `Move head to ${gone.value}'s next, ${s.nodes[1].value}. Nothing points at ${gone.value} now, so it is gone: O(1).` : `${gone.value} was the only node, so head becomes null.`,
     });
-    if (n === 1 && s.useTail && kind !== "remove-back") frames.push({ graph: g(chain, { head: null, tail: null }, { removed: [gone.id] }), vars: sllVars(s), line: kind === "remove-front" ? 4 : 8, note: "The list is empty, so tail becomes null too." });
+    if (n === 1 && s.useTail && kind !== "remove-back") frames.push({ ...g(chain, { head: null, tail: null }, { removed: [gone.id] }), line: kind === "remove-front" ? 4 : 8, note: "The list is empty, so tail becomes null too." });
   } else {
     const L = kind === "remove-back" ? { start: 4, step: 6, link: 7, tail: 8 } : { start: 4, step: 4, link: 6, tail: 7 };
     for (let k = 0; k < i; k++) {
@@ -218,19 +224,18 @@ function removeFrames(s: SllState, i: number, kind: "remove-front" | "remove-bac
         note = stop ? `${lead}${at.value}.next.next is null, so ${at.value} is second to last: stop here.` : `${lead}${at.value}.next.next is not null yet, so step on.`;
       } else if (k === 0) note = i === 1 ? `prev starts at head, ${at.value}, already just before the node to remove.` : `Start prev at head, ${at.value}. It must stop at index ${i - 1}, just before the node to remove.`;
       else note = `Step ${k}: prev moves to ${at.value}.`;
-      frames.push({ graph: g(chain, { prev: at.id }, { compare: [at.id], removed: k === i - 1 ? [gone.id] : [], sorted: s.nodes.slice(0, k).map((m) => m.id) }, k ? [[s.nodes[k - 1].id, at.id]] : []), vars: sllVars(s), line: k === 0 ? L.start : L.step, note });
+      frames.push({ ...g(chain, { prev: at.id }, { compare: [at.id], removed: k === i - 1 ? [gone.id] : [], sorted: s.nodes.slice(0, k).map((m) => m.id) }, k ? [[s.nodes[k - 1].id, at.id]] : []), line: k === 0 ? L.start : L.step, note });
     }
     const prev = s.nodes[i - 1];
     const nextId = s.nodes[i + 1]?.id ?? NULL_ID;
-    if (kind === "remove-at") frames.push({ graph: g(chain, { prev: prev.id, gone: gone.id }, { compare: [prev.id], removed: [gone.id] }), vars: sllVars(s), line: 5, note: `gone is ${gone.value}, the node after prev.` });
+    if (kind === "remove-at") frames.push({ ...g(chain, { prev: prev.id, gone: gone.id }, { compare: [prev.id], removed: [gone.id] }), line: 5, note: `gone is ${gone.value}, the node after prev.` });
     const bypass: [string, string][] = [...chain.filter(([a]) => a !== prev.id), [prev.id, nextId]];
     frames.push({
-      graph: g(bypass, { prev: prev.id }, { compare: [prev.id], removed: [gone.id] }, [[prev.id, nextId]]),
-      vars: sllVars(s),
+      ...g(bypass, { prev: prev.id }, { compare: [prev.id], removed: [gone.id] }, [[prev.id, nextId]]),
       line: L.link,
       note: nextId === NULL_ID ? `Set ${prev.value}'s next to null. ${gone.value} is cut off.` : `Point ${prev.value}'s next past ${gone.value}, straight to ${s.nodes[i + 1].value}. Nothing reaches ${gone.value} now.`,
     });
-    if (i === n - 1 && s.useTail) frames.push({ graph: g(bypass, { prev: prev.id, tail: prev.id }, { swap: [prev.id], removed: [gone.id] }), vars: sllVars(s), line: L.tail, note: `${prev.value} is the last node now, so tail moves back to it.` });
+    if (i === n - 1 && s.useTail) frames.push({ ...g(bypass, { prev: prev.id, tail: prev.id }, { swap: [prev.id], removed: [gone.id] }), line: L.tail, note: `${prev.value} is the last node now, so tail moves back to it.` });
   }
   const sizeLine = kind === "remove-front" ? 5 : 9;
   frames.push(listFrame(final, `Removed ${gone.value}. List: ${arrow(values(after))}.`, { line: sizeLine }));

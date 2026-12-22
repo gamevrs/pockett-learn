@@ -286,7 +286,7 @@ def merge_sort(xs):
             "Nothing at all changes; the two are the same.",
           ],
           answer: 0,
-          feedback: { 1: "Equal items still come out next to each other, so the result is sorted.", 2: "Exactly the same number of comparisons happen." },
+          feedback: { 1: "Equal items still come out next to each other, so the result is sorted.", 2: "Both make about the same number of comparisons; only what happens on a tie changes." },
           hint: "Think about two equal keys, one in each half. Which one leaves first in each version?",
         },
         explanation: "With `<`, a tie takes the right-hand item first, so equal items can swap their original order. The output is still sorted; it is just no longer **stable**, which matters when sorting records by one field.",
@@ -437,7 +437,7 @@ assert _r == 17997000, f"a reversed list of 6,000 has 17997000 inversions, got {
         body: P(
           "To find the **k-th smallest** item you do not need the whole list in order. **Partitioning** picks a **pivot** and rearranges the list so everything smaller is on its left and everything else on its right. The pivot then sits exactly where it would be after a full sort, at some index `p`.",
           "If `p` is the index you want, you are done. If not, the answer is on **one** side, so you only continue there. That is **quickselect**. Quicksort would recurse into both sides; quickselect throws one away.",
-          "On average each round keeps about half: n + n/2 + n/4 + … ≈ **2n**, so **O(n)**. With unlucky pivots (the largest every time, for example the last item of a sorted list) each round only removes one item: **O(n²)**. Choosing the pivot **at random** makes that practically impossible.",
+          "If every pivot split the list evenly, the rounds would cost n + n/2 + n/4 + … ≈ 2n. Random pivots are less tidy and average about **3n** comparisons, which is still **O(n)**. With unlucky pivots (the largest every time, for example the last item of a sorted list) each round only removes one item: **O(n²)**. Choosing the pivot **at random** makes that practically impossible.",
           "**How to spot it:** *k-th largest*, *k-th smallest*, *median*, *the k closest* when their order does not matter. Alternatives: sort, O(n log n); a heap of size k, O(n log k).",
           "**Pitfalls:** the k-th **largest** is index `n - k` in ascending order. Many equal values make a two-way partition slow, so split into *less*, *equal* and *greater*.",
         ),
@@ -476,7 +476,7 @@ assert _r == 17997000, f"a reversed list of 6,000 has 17997000 inversions, got {
           prompt: "Answer two practice questions correctly.",
           hint: "After a partition the pivot sits at its sorted index. If k is smaller, only the left side can hold the answer; if bigger, only the right.",
         },
-        explanation: "One partition fixes the pivot's final place, so comparing that place with k tells you which side the answer is on. Quickselect keeps that side only, which is why it does about n + n/2 + n/4 + … ≈ 2n work on average instead of sorting everything.",
+        explanation: "One partition fixes the pivot's final place, so comparing that place with k tells you which side the answer is on. Quickselect keeps that side only, which is why it does only about 3n comparisons on average with random pivots, instead of sorting everything.",
       },
       {
         kind: "question",
@@ -518,7 +518,7 @@ assert _r == 17997000, f"a reversed list of 6,000 has 17997000 inversions, got {
         title: "Halving the work",
         body: "If each partition keeps half of what is left, quickselect on 1,000 items looks at about 1,000 + 500 + 250 + … items in total. Find that total, roughly.",
         question: { type: "number", answer: 2000, tolerance: 10, hint: "1 + 1/2 + 1/4 + … adds up to 2.", unit: "looks" },
-        explanation: "The halves add up to almost **2,000**: twice n. That is why the average is O(n), even though one partition alone is already O(n).",
+        explanation: "The halves add up to almost **2,000**: twice n. Real random pivots don't split evenly, so the average is higher, about 3n, but the rounds still shrink fast enough for the total to stay O(n).",
       },
       {
         kind: "question",
@@ -975,10 +975,13 @@ assert _r == ["x", "y"], f"only two songs exist, expected ['x', 'y'], got {_r}"
 _r = most_played(["x", "y", "x"], 0)
 assert _r == [], f"k = 0 gives [], got {_r}"` },
           { id: "t3", description: "ties are alphabetical", assertionCode: `_r = most_played(["delta", "alpha", "charlie", "bravo", "charlie", "alpha"], 2)
-assert _r == ["alpha", "charlie"], f"alpha and charlie both have 2 plays; expected ['alpha', 'charlie'], got {_r}"` },
+assert _r == ["alpha", "charlie"], f"alpha and charlie both have 2 plays; expected ['alpha', 'charlie'], got {_r}"
+_r = most_played(["b", "a"], 2)
+assert _r == ["a", "b"], f"a and b both have 1 play, so a comes first: expected ['a', 'b'], got {_r}. Sort the songs inside each bucket"` },
           { id: "t4", description: "100,000 plays", assertionCode: `_plays = ["s" + str((i * i) % 997) for i in range(100000)]
 _r = most_played(_plays, 1)
-_c = Counter(_plays)
+from collections import Counter as _Counter
+_c = _Counter(_plays)
 _best = min(_c, key=lambda s: (-_c[s], s))
 assert _r == [_best], f"expected [{_best!r}], got {_r}"` },
         ],
@@ -1031,6 +1034,8 @@ assert _r == 19, f"sorted: 2 9 13 21 40, widest gap 21 to 40 = 19; got {_r}"` },
     assert _r == _want, f"widest_gap({_xs}) should be {_want}, got {_r}"` },
           { id: "t3", description: "negatives and duplicates", assertionCode: `_r = widest_gap([-10, 3, 3, -4, 0])
 assert _r == 6, f"sorted: -10 -4 0 3 3, widest gap is 6; got {_r}"
+_r = widest_gap([0, 0, 0, 1])
+assert _r == 1, f"sorted: 0 0 0 1, widest gap is 1; got {_r}"
 _r = widest_gap([1, 1000000])
 assert _r == 999999, f"expected 999999, got {_r}"` },
           { id: "t4", description: "evenly spaced and a big list", assertionCode: `_r = widest_gap([10, 20, 30, 40, 50])

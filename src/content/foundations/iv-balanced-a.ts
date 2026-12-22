@@ -502,7 +502,7 @@ assert root.height <= 13, f"600 keys fit in height 13 at most (1.44 log2 n), got
           "**Delete** is the reverse. A leaf that drops to 0 keys borrows from a sibling with a spare key (a **transfer**: the key rotates through the parent) or, if neither sibling can spare one, merges with a sibling and pulls a key down from the parent (a **fusion**), which may cascade up.",
           "A **B-tree** is the same idea with big nodes: up to m − 1 keys and m children, often hundreds. Databases and file systems use them because a node is sized to one **disk page** (4 to 16 KB). Disk and SSD reads cost the same for 1 byte or a page, so the cost of a lookup is the number of levels, and with 500 children per node, 3 or 4 levels cover billions of rows. A red-black tree with the same rows would need about 30 page reads. Most databases use the **B+ tree** variant: rows live only in the leaves and the leaves are chained, so a range scan walks sideways.",
           "**How to spot it:** *database index*, *disk pages*, *why not a binary tree on disk*, *range queries over a huge table*, *file system directory*. Red-black trees are 2-4 trees in disguise (a black node plus its red children is one 2-4 node), so this picture also explains their rules.",
-          "**Pitfalls:** splits can travel all the way to the root; the root is the one node allowed to have a single key and 2 children only; and keep children and keys in step (a node with k keys has exactly k + 1 children).",
+          "**Pitfalls:** splits can travel all the way to the root; in a B-tree with big nodes every other node must stay about half full, and only the root may drop to a single key; and keep children and keys in step (a node with k keys has exactly k + 1 children).",
         ),
       },
       {
@@ -769,7 +769,7 @@ zig-zag   one left, one right        rotate x over p, then
             frames: [
               { tree: { nodes: SPLAY0, done: ["50", "30"], roles: { compare: ["20"] } }, code: SPLAY_CODE, note: "Find 20: the path is 50, 30, 20. 20 is a left child of 30, and 30 a left child of 50.", pick: { prompt: "Zig-zig rotates the grandparent's edge first. Which node rotates up first?", answer: "30" } },
               { tree: { nodes: SPLAY1, roles: { swap: ["30"], compare: ["20"] } }, line: 7, note: "30 rotated over 50. Now rotate 20 over 30." },
-              { tree: { nodes: SPLAY2, roles: { found: ["20"] } }, line: 8, note: "20 is the root. 10 and 20 moved up; 40's depth stayed 2 instead of going down." },
+              { tree: { nodes: SPLAY2, roles: { found: ["20"] } }, line: 8, note: "20 is the root. 10 and 20 moved up; 40 went down one level, to depth 3." },
               { tree: { done: ["20", "30", "50"], roles: { compare: ["40"] } }, line: 3, note: "Find 40: the path is 20, 30, 50, 40. 40 is a left child, its parent 50 a right child.", pick: { prompt: "This is a zig-zag. Which node becomes 40's left child?", answer: "30" } },
               { tree: { nodes: SPLAY3, roles: { swap: ["40"] } }, line: 10, note: "Two rotations of 40: it takes 30's place under 20, with 30 and 50 as its children." },
               { tree: { roles: { compare: ["40"] } }, line: 4, note: "40's parent 20 is the root, so one zig is left.", pick: { prompt: "After the zig, which node is 30's parent?", answer: "20" } },
@@ -811,7 +811,7 @@ zig-zag   one left, one right        rotate x over p, then
           },
           hint: "Compare the sides: x hangs right, p hangs left.",
         },
-        explanation: "Opposite sides make a **zig-zag**: rotate x over p, which straightens nothing yet but puts x under g, then rotate x over g. x ends up with p and g as its two children.",
+        explanation: "Opposite sides make a **zig-zag**: rotate x over p, which straightens the bend and puts x right under g, then rotate x over g. x ends up with p and g as its two children.",
       },
       {
         kind: "question",

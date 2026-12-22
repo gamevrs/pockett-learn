@@ -218,7 +218,7 @@ export default defineSim<State, Value>({
   category: "strings",
   summary: "For every index, how far the string from there matches its own start, in linear time.",
   intro:
-    "Z[i] is the length of the longest stretch starting at i that matches the start of the string. The outlined indexes are the **Z-box**: the rightmost stretch found so far that copies a prefix. Inside it, the value at the mirrored index gives a head start, so letters inside the box are never compared twice.\n\nGreen letters are equal, red dashed letters differ, and lightly tinted letters already match. Type a text and a pattern to search: Z runs on pattern$text and every Z value equal to the pattern's length is a match.",
+    "Z[i] is the length of the longest stretch starting at i that matches the start of the string. The outlined indexes are the **Z-box**: the rightmost stretch found so far that copies a prefix. Inside it, the value at the mirrored index gives a head start, so a letter that has already matched is never matched again.\n\nGreen letters are equal, red dashed letters differ, and lightly tinted letters already match. Type a text and a pattern to search: Z runs on pattern$text and every Z value equal to the pattern's length is a match.",
   kind: "algorithm",
   keywords: ["z algorithm", "z array", "z box", "prefix matching", "pattern matching"],
   complexity: [

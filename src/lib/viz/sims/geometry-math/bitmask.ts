@@ -228,7 +228,7 @@ export default defineSim<State, number[]>({
   category: "geometry-math",
   summary: "Set, clear, toggle and test bits, isolate the lowest 1 with S & -S, and list every subset of a mask.",
   intro:
-    "A mask uses the bits of one number as a set: bit j is 1 when item j is in the set. Cell j of the row is bit j, worth 2^j, so the row runs from bit 0 on the left; the table shows S written the usual way, highest bit first.\n\nOutlined cells are being **looked at**, filled cells just **changed**, green cells are the **answer**. Every op is one or two machine instructions, which is why masks make set problems so fast.",
+    "A mask uses the bits of one number as a set: bit j is 1 when item j is in the set. Cell j of the row is bit j, worth 2^j, so the row runs from bit 0 on the left; the table shows S written the usual way, highest bit first.\n\nOutlined cells are being **looked at**, filled cells just **changed**, green cells are the **answer**. Setting, clearing, toggling or testing a bit and finding the lowest 1 take only a few machine instructions, which is why masks make set problems so fast. Listing subsets and counting bits are short loops.",
   kind: "structure",
   keywords: ["bit manipulation", "bitwise", "lowbit", "submask", "subset enumeration", "popcount", "two's complement", "and or xor"],
   complexity: [

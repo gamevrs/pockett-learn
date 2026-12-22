@@ -1,5 +1,6 @@
 import type { VizFrame } from "../../types.ts";
 import type { VizTestKit } from "../../testkit.ts";
+import { checkVarsMatchBadges } from "./_vars-check.ts";
 
 /**
  * Stack: after random op sequences (switching between array and linked) the items equal a plain array model and pop
@@ -113,5 +114,11 @@ export default function test(t: VizTestKit) {
       const { a, cap } = simulate(steps, start);
       t.equal(q.answer, ask === "capacity" ? cap : a.length - 1, `array-cells ${ask}`);
     }
+  }
+
+  for (const text of ["", "5", "5, 8", "5, 8, 5"]) {
+    const linked = t.run(t.init(text), "use", { impl: "linked" }).state;
+    checkVarsMatchBadges(t, t.run(linked, "push", { x: 9 }).frames, ["top"], `push on "${text}"`);
+    if (text) checkVarsMatchBadges(t, t.run(linked, "pop").frames, ["top"], `pop on "${text}"`);
   }
 }

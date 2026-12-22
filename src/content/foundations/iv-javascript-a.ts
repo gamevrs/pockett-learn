@@ -212,7 +212,7 @@ init(); // returns 42, prints nothing
             description: "keeps this",
             assertionCode: 'let calls = 0;\nconst shop = { rate: 2, price: once(function (x) { calls++; return this.rate * x; }) };\nassertEqual(shop.price(5), 10, "Called as shop.price(5), fn should see this === shop");\nassertEqual(shop.price(7), 10, "The second call returns the first result");\nassertEqual(calls, 1, "fn runs once");',
           },
-          { id: "t4", description: "remembers a falsy first result", assertionCode: 'let calls = 0;\nconst f = once(() => { calls++; return 0; });\nf();\nf();\nassertEqual(f(), 0, "The first result was 0");\nassertEqual(calls, 1, "A result of 0 still counts as done: use a separate flag, not the result itself");' },
+          { id: "t4", description: "remembers a falsy first result", assertionCode: 'let calls = 0;\nconst f = once(() => { calls++; return 0; });\nf();\nf();\nassertEqual(f(), 0, "The first result was 0");\nassertEqual(calls, 1, "A result of 0 still counts as done: use a separate flag, not the result itself");\nlet setups = 0;\nconst setup = once(() => { setups++; });\nsetup();\nsetup();\nassertEqual(setups, 1, "A function that returns nothing (undefined) still runs only once: use a separate flag");' },
         ],
         hints: ["Keep two closure variables: a `done` flag and the saved `result`.", "Use `fn.apply(this, args)` inside a `function` (not an arrow) so `this` passes through."],
       },
@@ -256,7 +256,7 @@ const player = {
 const f = player.hello;
 f();                 // plain call: this is undefined (strict), so it breaks
 player.hello();      // "hi Ada"
-setTimeout(player.hello, 0);       // loses this, same as f()
+setTimeout(player.hello, 0);       // loses player: this is window (or Node's timer)
 setTimeout(() => player.hello(), 0); // fine
 `) +
           "\nCompare: Python passes `self` explicitly and `obj.method` is already bound to `obj`; in Java and C# `this` is always the instance; Go names the receiver in the method signature.\n\n" +
@@ -301,8 +301,8 @@ timer.start();
           options: ["1: the arrow uses the `this` of `start`", "0: `setTimeout` calls the arrow with no `this`", "NaN: `this` is the global object", "It throws: arrows cannot use `this`"],
           answer: 0,
           feedback: {
-            1: "That would be true for a `function` callback. An arrow does not get a `this` from its caller at all.",
-            2: "That happens with a `function () { this.secs++ }` callback in an old-style script, not with an arrow.",
+            1: "A `function` callback would leave it at 0, because its `this` would not be `timer`. An arrow ignores the `this` its caller passes.",
+            2: "A `function` callback in a browser would do `window.secs++` and make `window.secs` NaN, but `timer.secs` would still be 0. An arrow uses `timer`.",
             3: "Arrows can use `this`; they just borrow it from the surrounding code.",
           },
           hint: "An arrow has no `this` of its own. Where was this arrow written?",
@@ -363,7 +363,7 @@ function bindTo(fn, thisArg, ...preset) {
           {
             id: "t2",
             description: "preset arguments come first",
-            assertionCode: 'function add(a, b, c) { return (this ? this.base : 0) + a + b + c; }\nconst add5 = bindTo(add, { base: 100 }, 2, 3);\nassertEqual(add5(10), 115, "this.base 100 + preset 2, 3 + later 10");\nassertEqual(bindTo(add, { base: 0 })(1, 2, 3), 6, "With no presets, all arguments come from the call");',
+            assertionCode: 'function add(a, b, c) { return (this ? this.base : 0) + a + b + c; }\nconst add5 = bindTo(add, { base: 100 }, 2, 3);\nassertEqual(add5(10), 115, "this.base 100 + preset 2, 3 + later 10");\nassertEqual(bindTo(add, { base: 0 })(1, 2, 3), 6, "With no presets, all arguments come from the call");\nassertEqual(bindTo((a, b, c) => [a, b, c].join("-"), null, "x", "y")("z"), "x-y-z", "The preset arguments go before the ones from the call");',
           },
           {
             id: "t3",
@@ -532,13 +532,13 @@ function myReduce(arr, fn, ...rest) {
           {
             id: "t2",
             description: "myFilter keeps truthy results",
-            assertionCode: 'assertEqual(myFilter([3, 8, 1, 9, 4], (v) => v > 3), [8, 9, 4], "Keep the values where fn is truthy");\nassertEqual(myFilter(["a", "b", "c", "d"], (v, i) => i % 2 === 0), ["a", "c"], "fn also gets the index");\nassert(!/\\.(filter|forEach)\\s*\\(/.test(String(myFilter)), "Write the loop yourself instead of calling .filter");',
+            assertionCode: 'assertEqual(myFilter([3, 8, 1, 9, 4], (v) => v > 3), [8, 9, 4], "Keep the values where fn is truthy");\nassertEqual(myFilter(["a", "b", "c", "d"], (v, i) => i % 2 === 0), ["a", "c"], "fn also gets the index");\nassertEqual(myFilter([5, 5, 6, 6, 7], (v, i, a) => a && a.indexOf(v) === i), [5, 6, 7], "fn gets the whole array as its third argument");\nassert(!/\\.(filter|forEach)\\s*\\(/.test(String(myFilter)), "Write the loop yourself instead of calling .filter");',
           },
           {
             id: "t3",
             description: "myReduce with and without an initial value",
             assertionCode:
-              'assertEqual(myReduce([1, 2, 3], (a, b) => a + b, 10), 16, "Start from the initial value 10");\nconst seen = [];\nconst best = myReduce([4, 7, 1, 8], (acc, x, i) => { seen.push(i); return x > acc ? x : acc; });\nassertEqual(best, 8, "Without an initial value, the first element starts the fold");\nassertEqual(seen, [1, 2, 3], "...and fn is called from index 1");\nassertEqual(myReduce([1, 2], (a, b) => a + b, undefined), NaN, "Passing undefined on purpose IS an initial value: undefined + 1 + 2 is NaN");',
+              'assertEqual(myReduce([1, 2, 3], (a, b) => a + b, 10), 16, "Start from the initial value 10");\nconst seen = [];\nconst best = myReduce([4, 7, 1, 8], (acc, x, i) => { seen.push(i); return x > acc ? x : acc; });\nassertEqual(best, 8, "Without an initial value, the first element starts the fold");\nassertEqual(seen, [1, 2, 3], "...and fn is called from index 1");\nassertEqual(myReduce([1, 2], (a, b) => a + b, undefined), NaN, "Passing undefined on purpose IS an initial value: undefined + 1 + 2 is NaN");\nassertEqual(myReduce([2, 4, 6], (acc, x, i, a) => acc + (a ? x / a.length : 0), 0), 4, "fn gets the whole array as its fourth argument");',
           },
           {
             id: "t4",
@@ -610,7 +610,7 @@ function memoize(fn) {
               { tree: { active: ["5", "4"], done: ["3", "2", "1", "0", "1r"] }, line: 3, note: "`fib(4)` makes its second call now.", pick: { prompt: "Which call is the first one answered from the cache?", answer: "2r" } },
               { tree: { active: ["5"], done: ["4", "3", "2", "1", "0", "1r", "2r"] }, line: 3, vars: { memo: "{2: 1, 3: 2, 4: 3}" }, note: "`fib(2)` was in the memo, so that call returns at once: no subtree under it." },
               { tree: { active: ["5"], done: ["4", "3", "2", "1", "0", "1r", "2r"] }, line: 3, note: "`fib(5)` makes its second call.", pick: { prompt: "Which call is the second cache hit?", answer: "3r" } },
-              { tree: { done: FIB_TREE.map((n) => n.id) }, line: 5, vars: { memo: "{2: 1, 3: 2, 4: 3, 5: 5}" }, note: "`fib(5)` = 3 + 2 = **5**, in **9** calls. Without the memo the tree has **15** calls, and it roughly doubles with every n." },
+              { tree: { done: FIB_TREE.map((n) => n.id) }, line: 5, vars: { memo: "{2: 1, 3: 2, 4: 3, 5: 5}" }, note: "`fib(5)` = 3 + 2 = **5**, in **9** calls. Without the memo the tree has **15** calls, and that grows about 1.6 times with every extra n." },
             ],
           },
         },

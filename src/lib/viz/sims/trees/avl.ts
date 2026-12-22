@@ -187,7 +187,7 @@ function rebalance(w: Rec, path: AvlNode[], L: FixLines, cases: string[], what: 
       emit(w, `The bend is now a straight line (${leftHeavy ? "an LL" : "an RR"} shape) through ${x.key}, so one more rotation at ${z.key} finishes it.`, { pivot: [z.id], compare: [x.id] }, leftHeavy ? L.lr : L.rl);
       z = animateRotation(w, parent, z, leftHeavy ? "right" : "left", leftHeavy ? L.rotR : L.rotL, "Step 2 of 2");
     }
-    emit(w, `Balanced again: ${z.key} has balance ${signed(balance(z))} and its subtree is ${height(z)} level${height(z) === 1 ? "" : "s"} tall.${what === "insert" ? " After an insert the subtree is back to its old height, so nothing above changes." : " A delete can shorten a subtree, so keep checking upwards."}`, { swap: [z.id] }, leftHeavy ? L.rotR : L.rotL);
+    emit(w, `Balanced again: ${z.key} has balance ${signed(balance(z))} and its subtree is ${height(z)} level${height(z) === 1 ? "" : "s"} tall.${what === "insert" ? " After an insert the subtree is back to its old height, so nothing above changes." : i > 0 ? " A delete can shorten a subtree, so keep checking upwards." : " It is the root, so every balance has been checked."}`, { swap: [z.id] }, leftHeavy ? L.rotR : L.rotL);
     if (what === "insert") return;
   }
 }
@@ -257,7 +257,10 @@ function deleteAvl(s: AvlState, x: number, record: boolean) {
   const parent = fixPath[fixPath.length - 1] ?? null;
   if (target === hit) emit(w, child ? `${x} has one child, ${child.key}, which takes its place.` : `${x} is a leaf, so it is simply removed.`, { removed: [target.id], ...(child ? { pivot: [child.id] } : {}) }, 5);
   setChild(w, parent, target, child);
-  emit(w, child ? `${child.key} moved up. Now walk back up and check each balance: the path just got one shorter.` : `Removed ${target === hit ? x : `the old ${target.key}`}. Now walk back up and check each balance: the path just got one shorter.`, child ? { swap: [child.id] } : {}, 5);
+  const moved = child ? `${child.key} moved up.` : `Removed ${target === hit ? x : `the old ${target.key}`}.`;
+  // with no node left above, there is no balance to check
+  const next = parent ? "Now walk back up and check each balance: the path just got one shorter." : child ? "It is the new root, so no balance above it needs checking." : "The tree is now empty.";
+  emit(w, `${moved} ${next}`, child ? { swap: [child.id] } : {}, 5);
   const cases: string[] = [];
   rebalance(w, fixPath, DELETE_FIX, cases, "delete");
   const n = size(w.root);

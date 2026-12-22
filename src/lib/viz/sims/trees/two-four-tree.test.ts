@@ -245,4 +245,11 @@ export default function test(t: VizTestKit) {
       t.equal(q.answer, first === "transfer" ? 1 : first === "fusion" ? 2 : 0, `delete-fix ${keys} - ${x}`);
     }
   }
+
+  for (const q of t.questions("delete-fix", 3, 40)) {
+    const { x } = q.data as { x: number };
+    const nodes = q.frame!.tree!.nodes!;
+    const inner = nodes.some((n) => String(n.label).split(" | ").includes(String(x)) && nodes.some((m) => m.parent === n.id));
+    t.equal(q.prompt.includes("successor"), inner, `delete-fix states the successor rule for an internal key (${x})`);
+  }
 }

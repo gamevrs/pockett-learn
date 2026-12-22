@@ -1,7 +1,7 @@
 import type { Roles } from "../../../../learn/widgets/iv/model.ts";
 import { numbersInput } from "../../input.ts";
 import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../types.ts";
-import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, type LNode } from "./_linked.ts";
+import { MAX_NODES, NULL_ID, chainGraph, floatSpot, freshId, makeNodes, nextLinks, ptrValue, type LNode } from "./_linked.ts";
 
 /**
  * Queue (first in, first out), built two ways. Circular array: `front` is the index of the oldest item and `size`
@@ -80,10 +80,11 @@ function arrFrame(slots: (number | null)[], front: number, size: number, note: s
 
 function linkFrame(items: LNode[], note: string, o: { float?: LNode; links?: [string, string][]; ptrs?: Record<string, string | null | undefined>; roles?: Roles<string>; activeEdges?: [string, string][]; line?: number; queue?: (number | string)[] } = {}): VizFrame {
   const float = o.float ? [{ node: o.float, ...floatSpot(items.length + 1, items.length) }] : undefined;
+  const ptrs: Record<string, string | null | undefined> = { front: items[0]?.id ?? null, back: items.at(-1)?.id ?? null, ...o.ptrs };
   return {
-    graph: chainGraph({ order: items, nullNode: true, float, links: o.links ?? nextLinks(items), ptrs: { front: items[0]?.id ?? null, back: items.at(-1)?.id ?? null, ...o.ptrs }, roles: o.roles, activeEdges: o.activeEdges }),
+    graph: chainGraph({ order: items, nullNode: true, float, links: o.links ?? nextLinks(items), ptrs, roles: o.roles, activeEdges: o.activeEdges }),
     stacks: panel(o.queue ?? vals(items)),
-    vars: { size: items.length, front: items[0]?.value ?? "null", back: items.at(-1)?.value ?? "null" },
+    vars: { size: items.length, front: ptrValue(ptrs.front), back: ptrValue(ptrs.back) },
     ...(o.line ? { line: o.line } : {}),
     note,
   };

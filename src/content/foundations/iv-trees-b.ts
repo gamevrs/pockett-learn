@@ -404,7 +404,7 @@ h[0]                   # 5, the smallest left
         heap[i], heap[p] = heap[p], heap[i]
         i = ___`,
           answers: [["(i - 1) // 2"], ["p"]],
-          options: ["(i - 1) // 2", "i // 2", "2 * i + 1", "p", "i - 1", "0"],
+          options: ["(i - 1) // 2", "i // 2", "2 * i + 1", "p", "i + 1", "0"],
           hint: "The children of p are 2p + 1 and 2p + 2. After a swap, the new item sits where its parent was.",
         },
         explanation: "The parent of index i is `(i - 1) // 2`. While the parent is bigger, swap and move `i` up to `p`. The loop stops at the root or once the parent is small enough, after at most the heap's height in swaps.",
