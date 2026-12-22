@@ -25,6 +25,14 @@ describe('appTargetForPath', () => {
     expect(appTargetForPath('/learn/')).toEqual({ kind: 'tab', tab: '/learn' });
     expect(appTargetForPath('/dashboard')).toEqual({ kind: 'tab', tab: '/' });
     expect(appTargetForPath('/playground?x=1')).toEqual({ kind: 'playground' });
+    expect(appTargetForPath('/visualize')).toEqual({ kind: 'lab' });
+    expect(appTargetForPath('/visualize/')).toEqual({ kind: 'lab' });
+    expect(appTargetForPath('/embed/visualize')).toEqual({ kind: 'lab' });
+    expect(appTargetForPath('/visualize/insertion-sort')).toEqual({ kind: 'simulator', slug: 'insertion-sort' });
+    expect(appTargetForPath('/embed/visualize/insertion-sort?x=1#top')).toEqual({ kind: 'simulator', slug: 'insertion-sort' });
+    expect(appTargetForPath('/visualize/a%20b')).toEqual({ kind: 'simulator', slug: 'a b' });
+    expect(appTargetForPath('/visualize/a/b')).toBeNull();
+    expect(appTargetForPath('/visualizer')).toBeNull();
     expect(appTargetForPath('/privacy')).toBeNull();
   });
 });

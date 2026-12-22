@@ -29,13 +29,15 @@ export function lessonLinkTarget(link: string): string | null {
 /**
  * Where a site path a page asked to open (`navigate`, an announcement) goes in the app: a lesson to the Lesson
  * screen, a course to its page in Learn, the Foundations and project hubs to Learn, the dashboard to Home, the
- * playground to the Playground. Null: not an app screen (open it in the in-app browser).
+ * playground to the Playground, the Visual Lab list and one of its simulators to their screens. Null: not an app screen (open it in the in-app browser).
  */
 export type AppTarget =
   | { kind: 'lesson'; id: string; path: string }
   | { kind: 'course'; id: string }
   | { kind: 'tab'; tab: '/' | '/learn' | '/progress' | '/account' }
-  | { kind: 'playground' };
+  | { kind: 'playground' }
+  | { kind: 'lab' }
+  | { kind: 'simulator'; slug: string };
 
 export function appTargetForPath(sitePath: string): AppTarget | null {
   let path = sitePath.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
@@ -50,5 +52,8 @@ export function appTargetForPath(sitePath: string): AppTarget | null {
   if (path === '/' || path === '/dashboard') return { kind: 'tab', tab: '/' };
   if (path === '/account') return { kind: 'tab', tab: '/account' };
   if (path === '/playground') return { kind: 'playground' };
+  if (path === '/visualize') return { kind: 'lab' };
+  const sim = /^\/visualize\/([^/]+)$/.exec(path);
+  if (sim) return { kind: 'simulator', slug: decodeURIComponent(sim[1]) };
   return null;
 }
