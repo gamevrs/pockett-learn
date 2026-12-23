@@ -1,7 +1,9 @@
 import type { ConceptLesson, Module } from "../../learn/types.ts";
+import { deDbtLessonsA } from "./de-dbt-a.ts";
+import { deDbtLessonsB } from "./de-dbt-b.ts";
 
 /** Module: dbt: models, materializations, tests, macros, snapshots and deployment. Lesson ids: fnd-de-dbt-<n>-<slug>. */
-const lessons: ConceptLesson[] = [];
+const lessons: ConceptLesson[] = [...deDbtLessonsA, ...deDbtLessonsB];
 
 export const deDbtModule: Module = {
   id: "de-dbt",
