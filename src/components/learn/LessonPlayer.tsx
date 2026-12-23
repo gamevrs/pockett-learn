@@ -405,7 +405,7 @@ function StepFrame({
               )}
 
               {step.kind === "code" && (
-                <div className="mt-6 grid gap-3">
+                <div className="mt-6 grid grid-cols-1 gap-3">
                   <div className="card h-[300px] overflow-hidden sm:h-[340px]">
                     <div className="flex h-9 items-center justify-between border-b border-line px-3 font-mono text-xs text-ink-3">
                       <span>{languageInfo(step.language).fileName}</span>
@@ -424,18 +424,18 @@ function StepFrame({
                   )}
                   {codeResult && (
                     <div className="card p-4 text-sm">
-                      <ul className="grid gap-1.5">
+                      <ul className="grid grid-cols-1 gap-1.5">
                         {codeResult.results.map((r) => (
                           <li key={r.testId} className="flex items-start gap-2">
                             {r.passed ? <Check className="mt-0.5 h-4 w-4 shrink-0 text-good" /> : <X className="mt-0.5 h-4 w-4 shrink-0 text-bad" />}
-                            <span>
+                            <span className="min-w-0 wrap-break-word">
                               {r.description}
                               {!r.passed && r.error && <span className="block font-mono text-xs text-bad">{r.error}</span>}
                             </span>
                           </li>
                         ))}
                       </ul>
-                      {codeResult.error && <p className="mt-2 font-mono text-xs text-bad">{codeResult.error}</p>}
+                      {codeResult.error && <p className="mt-2 wrap-break-word font-mono text-xs text-bad">{codeResult.error}</p>}
                       {codeResult.stdout && <pre className="mt-3 max-h-40 overflow-auto rounded-lg bg-surface-2 p-3 font-mono text-xs text-ink-2">{codeResult.stdout}</pre>}
                     </div>
                   )}
