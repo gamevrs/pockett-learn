@@ -2,7 +2,7 @@
 
 import React, { useId } from "react";
 import { Caption, CodePane } from "../dsa/ui";
-import { layoutTree } from "./layout";
+import { edgeEnds, layoutTree, type NodeBox } from "./layout";
 import { LanesView } from "./LanesView";
 import { roleOf, type CellTone, type PickTarget, type ResolvedFrame, type Role, type TraceLang, type TraceStack } from "./model";
 import { fmtCell, FOCUS_ROLES, ScrollBox, tone, useWidth, type PickMark } from "./shared";
@@ -452,20 +452,14 @@ function GraphView({ frame, pickable, mark, onPick }: { frame: ResolvedFrame; pi
           if (!na || !nb) return null;
           const on = lit.has(g.directed ? `${a}>${b}` : [a, b].sort().join("|"));
           if (a === b) return <SelfLoop key={`${a}-${b}-${i}`} x={na.x} y={na.y * GY} r={R} on={on} directed={Boolean(g.directed)} label={w} font={labelFont} />;
-          const x1 = na.x;
-          const y1 = na.y * GY;
-          const x2 = nb.x;
-          const y2 = nb.y * GY;
-          const len = Math.hypot(x2 - x1, y2 - y1) || 1;
-          // directed edges stop at the circle's edge so the arrowhead shows
-          const cut = g.directed ? R + 0.6 : 0;
-          const ex = x2 - ((x2 - x1) / len) * cut;
-          const ey = y2 - ((y2 - y1) / len) * cut;
+          const box = (n: typeof na): NodeBox => ({ x: n.x, y: n.y * GY, hw: nodeWidth(n.label ?? n.id, R, pillFont) / 2, hh: R });
+          // a directed edge stops at the real outline (circle or pill) so the arrowhead shows
+          const { x1, y1, x2: ex, y2: ey, mid } = edgeEnds(box(na), box(nb), Boolean(g.directed));
           return (
             <g key={`${a}-${b}-${i}`}>
               <line x1={x1} y1={y1} x2={ex} y2={ey} stroke={on ? "var(--brand)" : "var(--line-strong)"} strokeWidth={on ? 1.2 : 0.6} strokeLinecap="round" markerEnd={g.directed ? `url(#${uid}-${on ? "a" : "n"})` : undefined} />
               {w !== undefined && w !== null && (
-                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2 - 1.2} textAnchor="middle" fontSize={labelFont} fontWeight={700} fontFamily="var(--font-mono)" fill={on ? "var(--brand)" : "var(--ink-2)"} paintOrder="stroke" stroke="var(--surface-2)" strokeWidth={1.2}>
+                <text x={mid.x} y={mid.y - 1.2} textAnchor="middle" fontSize={labelFont} fontWeight={700} fontFamily="var(--font-mono)" fill={on ? "var(--brand)" : "var(--ink-2)"} paintOrder="stroke" stroke="var(--surface-2)" strokeWidth={1.2}>
                   {w}
                 </text>
               )}
