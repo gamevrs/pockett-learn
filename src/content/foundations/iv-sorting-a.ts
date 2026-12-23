@@ -67,7 +67,7 @@ people.sort(key=lambda p: (-p.score, p.name))  # score high to low, then name A 
       {
         kind: "explain",
         title: "Watch the prices sort",
-        body: "The trace sorted the prices in one jump. Here is one way a sort gets there: insertion sort slides each price left into place. Step through it, then load the nearly-sorted or reversed preset and compare how much sliding each one needs.",
+        body: "The trace sorted the prices in one jump. Here is one way a sort gets there: insertion sort slides each price left into place. Step through it, then load the nearly-sorted or reversed preset and compare how much sliding each one needs. Two relatives of the simple sorts are in the Visual Lab too: cocktail shaker sort is bubble sort sweeping left to right and then right to left, and shell sort is insertion sort run over shrinking gaps, so far-apart values move early. You can watch both there.",
         widget: { type: "viz-lab", props: { sim: "insertion-sort", input: "21, 8, 30, 3, 15, 9, 22" } },
       },
       {

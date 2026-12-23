@@ -514,7 +514,7 @@ def gcd(a, b):
       {
         kind: "code",
         title: "Count the primes",
-        body: "Write `count_primes_below(n)`: how many primes are **strictly less** than n? Use a sieve; the last check uses n = 100,000, and trial division is too slow for it.",
+        body: "Write `count_primes_below(n)`: how many primes are **strictly less** than n? Use a sieve; the last check uses n = 100,000. Trying every smaller number as a divisor of each candidate would take far too long; a sieve does it in one quick pass.",
         language: "python",
         starter: `def count_primes_below(n):
     # Sieve of Eratosthenes over 0 .. n - 1.

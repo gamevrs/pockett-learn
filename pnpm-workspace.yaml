@@ -2,5 +2,10 @@ ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
 overrides:
-  # monaco-editor bundles DOMPurify; <=3.4.16 has published XSS bypasses (GHSA-6688-9rhm-gjv2 and others).
-  dompurify: ^3.4.17
+  # monaco-editor bundles DOMPurify; <3.5.0 has published XSS bypasses (GHSA-6688-9rhm-gjv2 and others).
+  dompurify: ^3.5.0
+  # ESLint's own dependencies (development only), held at the first versions without published advisories.
+  cross-spawn@7: ^7.1.1
+  semver@6: ^6.3.2
+  semver@7: ^7.8.6
+  minimatch@>=7 <11.0.8: ^11.0.8

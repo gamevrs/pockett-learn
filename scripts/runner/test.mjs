@@ -6,7 +6,7 @@ process.env.NODE_NO_WARNINGS = "1";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { constants as osConstants, tmpdir } from "node:os";
 import { join } from "node:path";
 import { PCH_SH, RUNNER_CS, RUNNER_CSPROJ, RUN_SH } from "../../src/server/runner/assets.ts";
 import { checkAdmin, safeEqual } from "../../src/server/runner/auth.ts";
@@ -401,7 +401,7 @@ if (sdk.status !== 0 || !/^10\./.test(sdk.stdout.trim()) || process.argv.include
         const ran = run("dotnet", [join(work, "program.dll")], { cwd: work, input: sample.stdin ?? "", timeout: 3000, killSignal: "SIGKILL" });
         const runMs = Math.round(performance.now() - t1);
         const timedOut = ran.error?.code === "ETIMEDOUT" || ran.signal === "SIGKILL";
-        res = { stdout: ran.stdout ?? "", stderr: timedOut ? TIMEOUT_MESSAGE : (ran.stderr ?? ""), exitCode: timedOut ? 137 : ran.status, compileError: null, timedOut };
+        res = { stdout: ran.stdout ?? "", stderr: timedOut ? TIMEOUT_MESSAGE : (ran.stderr ?? ""), exitCode: timedOut ? 137 : ran.status ?? (ran.signal ? 128 + osConstants.signals[ran.signal] : null), compileError: null, timedOut };
         console.log(`      c# ${sample.id}: compile ${compileMs} ms, run ${runMs} ms`);
       }
       const problems = checkSample(sample, res);

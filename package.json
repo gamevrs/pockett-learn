@@ -11,7 +11,7 @@
     "brand": "node brand/build.mjs",
     "validate": "node scripts/validate-content.mjs",
     "tune:garage": "node scripts/tune-garage.mjs",
-    "test:sync": "node scripts/test-sync-merge.mjs && node scripts/test-progress-ids.mjs",
+    "test:sync": "node scripts/test-sync-merge.mjs && node scripts/test-progress-ids.mjs && node scripts/test-delete-account.mjs",
     "test:elec": "node scripts/test-elec-kit.mjs",
     "test:runner": "node scripts/runner/test.mjs",
     "test:app-links": "node scripts/test-app-links.mjs",
@@ -28,7 +28,7 @@
     "acorn-walk": "^8.3.5",
     "canvas-confetti": "^1.9.4",
     "lucide-react": "^1.61.0",
-    "next": "16.4.3",
+    "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "three": "0.180.0"
@@ -43,7 +43,7 @@
     "@types/three": "0.180.0",
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9",
-    "eslint-config-next": "16.4.3",
+    "eslint-config-next": "16.4.6",
     "sql.js": "^1.13.0",
     "tailwindcss": "^4",
     "typescript": "^5"
