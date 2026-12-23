@@ -88,4 +88,20 @@ export const RELATED_LESSONS: Record<string, string[]> = {
   "np-reductions": ["fnd-iv-hard-4-np-completeness", "fnd-iv-hard-5-approximation"],
   tsp: ["fnd-iv-hard-5-approximation", "fnd-iv-dp-6-bitmask", "fnd-iv-hard-4-np-completeness"],
   "vertex-cover": ["fnd-iv-hard-5-approximation", "fnd-iv-hard-4-np-completeness"],
+
+  // data systems
+  "incremental-load": ["fnd-de-pipelines-5-idempotent", "fnd-de-pipelines-6-late", "fnd-de-pipelines-3-ingestion", "fnd-rel-7-idempotency"],
+  "cdc-stream": ["fnd-de-pipelines-3-ingestion", "fnd-data-9-outbox", "fnd-trf-10-delivery"],
+  scd2: ["fnd-de-modeling-6-scd", "fnd-de-modeling-2-keys"],
+  sessionize: ["fnd-de-modeling-7-sessions"],
+  "row-vs-column": ["fnd-de-storage-1-rows-or-columns", "fnd-de-storage-3-parquet"],
+  "table-snapshots": ["fnd-de-storage-7-table-formats", "fnd-de-storage-5-small-files"],
+  shuffle: ["fnd-de-spark-3-shuffle", "fnd-de-spark-4-partitions"],
+  "spark-join": ["fnd-de-spark-5-joins"],
+  "data-skew": ["fnd-de-spark-6-skew", "fnd-de-spark-7-aqe"],
+  "stream-windows": ["fnd-de-spark-12-streaming", "fnd-de-pipelines-6-late"],
+  "kafka-partitions": ["fnd-de-kafka-2-partitions-keys", "fnd-de-kafka-4-consumer-groups", "fnd-de-kafka-5-delivery"],
+  "kafka-replication": ["fnd-de-kafka-6-replication", "fnd-de-kafka-3-producers"],
+  "dag-scheduler": ["fnd-de-airflow-4-task-life", "fnd-de-airflow-7-executors-pools"],
+  "dbt-build": ["fnd-de-dbt-2-models-sources-ref", "fnd-de-dbt-5-tests", "fnd-de-dbt-8-shipping"],
 };
