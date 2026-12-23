@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowRight, ArrowUp, Check, Flame, X } from "lucide-react";
 import { InlineProse } from "@/components/ui/Prose";
 import { Segmented } from "@/learn/widgets/dsa/ui";
@@ -36,8 +36,22 @@ export function PracticePanel({ sim, only, onAnswered }: { sim: AnySim; only?: s
   const [response, setResponse] = useState<PracticeResponse | undefined>(undefined);
   const [result, setResult] = useState<boolean | null>(null);
   const stats = usePracticeStats(sim.slug);
+  const blockRef = useRef<HTMLDivElement>(null);
+  const asked = useRef(false);
+
+  // A new question the learner asked for (never the first render): keep its top in view, and focus the typed-answer input only
+  // with a mouse or keyboard. On a phone, focusing opens the keyboard and scrolls the page past the question text and picture.
+  useEffect(() => {
+    if (!asked.current) return;
+    asked.current = false;
+    const block = blockRef.current;
+    if (!block) return;
+    if (block.getBoundingClientRect().top < (parseFloat(getComputedStyle(block).scrollMarginTop) || 0)) block.scrollIntoView({ block: "start", behavior: "instant" });
+    if (!isTouch()) block.querySelector<HTMLInputElement>("input:not([disabled])")?.focus({ preventScroll: true });
+  }, [cur]);
 
   const next = (k = kind, l = level) => {
+    asked.current = true;
     const pool = k === "all" ? gens : gens.filter((g) => g.id === k);
     const rng = createRng(freshSeed());
     const gen = rng.pick(pool);
@@ -110,7 +124,7 @@ export function PracticePanel({ sim, only, onAnswered }: { sim: AnySim; only?: s
           </button>
         </div>
       ) : (
-        <div className="grid gap-3" data-practice-question={q.kind}>
+        <div ref={blockRef} className="grid scroll-mt-20 gap-3" data-practice-question={q.kind}>
           <p className="eyebrow">{cur?.label}</p>
           <p className="text-[1.02rem] leading-relaxed text-ink [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1 [&_code]:font-mono [&_code]:text-[0.9em]">
             <InlineProse text={q.prompt} />
@@ -148,7 +162,7 @@ export function PracticePanel({ sim, only, onAnswered }: { sim: AnySim; only?: s
               <p className="mt-1.5 leading-relaxed text-ink-2 [&_code]:font-mono">
                 <InlineProse text={q.explanation} />
               </p>
-              <button type="button" className="btn btn-primary mt-3 !h-11 !px-5" onClick={() => next()} autoFocus>
+              <button type="button" className="btn btn-primary mt-3 !h-11 !px-5" onClick={() => next()} ref={focusNext}>
                 Next question <ArrowRight className="h-4 w-4" />
               </button>
             </div>
@@ -165,6 +179,13 @@ export function PracticePanel({ sim, only, onAnswered }: { sim: AnySim; only?: s
       )}
     </div>
   );
+}
+
+const isTouch = () => window.matchMedia("(pointer: coarse)").matches;
+
+/** Keyboard users land on "Next question"; on touch there is no need, and it must not scroll the explanation away. */
+function focusNext(el: HTMLButtonElement | null) {
+  if (el && !isTouch()) el.focus({ preventScroll: true });
 }
 
 function Answer({
@@ -261,7 +282,6 @@ function Answer({
         spellCheck={false}
         disabled={done}
         aria-label="Your answer"
-        autoFocus
       />
     </form>
   );
