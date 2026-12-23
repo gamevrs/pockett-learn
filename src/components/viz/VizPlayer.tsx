@@ -8,7 +8,7 @@ import { Caption } from "@/learn/widgets/dsa/ui";
 import { FrameAside, FrameCanvas } from "@/learn/widgets/iv/FrameView";
 import { resolveFrames, type ResolvedFrame } from "@/learn/widgets/iv/model";
 import type { VizLabState } from "@/lib/viz/goals";
-import { codeKey, initFromText, runOp } from "@/lib/viz/run";
+import { codeKey, fieldValue, initFromText, runOp } from "@/lib/viz/run";
 import { createRng, freshSeed } from "@/lib/viz/rng";
 import type { AnySim, VizOp, VizParams } from "@/lib/viz/types";
 import { InputEditor } from "./InputEditor";
@@ -195,7 +195,9 @@ export function VizPlayer({
 
   const runIt = (op: VizOp<unknown>) => {
     const from = sim.kind === "structure" ? state : base;
-    const out = runOp(sim, from, op.id, fields[op.id] ?? {});
+    const entered = fields[op.id] ?? {};
+    const given = Object.fromEntries((op.params ?? []).filter((p) => entered[p.id] !== undefined).map((p) => [p.id, fieldValue(p, from, entered[p.id])]));
+    const out = runOp(sim, from, op.id, given);
     if (out.error) {
       setOpError({ op: op.id, message: out.error });
       return;
@@ -288,7 +290,10 @@ export function VizPlayer({
         <FrameCanvas frame={frame} />
       </div>
       <div className="mt-3 flex min-h-11 items-start rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-sm leading-relaxed text-ink-2 [&_code]:font-mono" aria-live="polite" data-viz-note>
-        <InlineProse text={frame.note} />
+        {/* one flex item, so bold or code in a note stays inside its sentence */}
+        <span className="min-w-0">
+          <InlineProse text={frame.note} />
+        </span>
       </div>
       <FrameAside frame={frame} lang={sim.lang ?? "text"} code={false} />
     </section>

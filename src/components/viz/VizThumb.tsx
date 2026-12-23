@@ -1,18 +1,72 @@
 import React from "react";
 import { Boxes } from "lucide-react";
 import { layoutTree } from "@/learn/widgets/iv/layout";
-import { resolveFrames } from "@/learn/widgets/iv/model";
+import { laneGroups, placeBars } from "@/learn/widgets/iv/lanes";
+import { resolveFrames, roleOf } from "@/learn/widgets/iv/model";
 import type { VizFrame } from "@/lib/viz/types";
 
 /**
- * A small static picture of a sim's first frame for the hub cards: bars, a row of cells, a tree, a graph or a table, drawn as
- * plain SVG with theme colours. No client JavaScript (rendered on the server). Falls back to an icon.
+ * A small static picture of a sim's first frame for the hub cards: bars, a row of cells, a tree, a graph, lanes of
+ * blocks or a table, drawn as plain SVG with theme colours. No client JavaScript (rendered on the server). Falls back to an icon.
  */
 export function VizThumb({ frame }: { frame: VizFrame }) {
   const f = resolveFrames([frame])[0];
   const W = 120;
   const H = 64;
   const box = "block h-16 w-full";
+  if (f.lanes && f.lanes.lanes.length) {
+    // up to 5 lanes: blocks in their tag colours, or bars and dots at their place on the axis
+    const { axis } = f.lanes;
+    const lanes = laneGroups(f.lanes.lanes, f.lanes.groups).flatMap((g) => g.lanes).slice(0, 5);
+    const lh = Math.min(16, (H - 8 - (lanes.length - 1) * 4) / lanes.length);
+    const y0 = (H - (lanes.length * lh + (lanes.length - 1) * 4)) / 2;
+    const cw = Math.min(lh - 4, (W - 14) / Math.max(1, ...lanes.map((l) => l.items.length)) - 2);
+    const fill = (tag?: number) => (tag ? `var(--tag-${tag})` : "color-mix(in srgb, var(--ink) 30%, transparent)");
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} className={box} aria-hidden>
+        {lanes.map((l, i) => {
+          const y = y0 + i * (lh + 4);
+          return (
+            <g key={l.id}>
+              <rect x={4} y={y} width={W - 8} height={lh} rx={3} fill="var(--surface)" stroke="var(--line-strong)" strokeWidth={1} />
+              {axis
+                ? placeBars(l.items, axis, W - 14, () => 0).bars.map((b) =>
+                    b.item.len ? <rect key={b.item.id} x={7 + b.x} y={y + 3} width={Math.max(2, b.w - 1)} height={lh - 6} rx={1.5} fill={fill(b.item.tag)} /> : <circle key={b.item.id} cx={7 + b.x + b.w / 2} cy={y + lh / 2} r={2.2} fill={fill(b.item.tag)} />,
+                  )
+                : l.items.map((it, k) => <rect key={it.id} x={7 + k * (cw + 2)} y={y + (lh - cw) / 2} width={cw} height={cw} rx={1.5} fill={fill(it.tag)} />)}
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
+  if (f.tables && f.tables.tables.length) {
+    // up to 2 tables side by side: a header line and up to 5 rows, marked rows in the accent
+    const tables = f.tables.tables.slice(0, 2);
+    const tw = Math.min(72, (W - 8 - (tables.length - 1) * 8) / tables.length);
+    const x0 = (W - (tables.length * tw + (tables.length - 1) * 8)) / 2;
+    return (
+      <svg viewBox={`0 0 ${W} ${H}`} className={box} aria-hidden>
+        {tables.map((t, i) => {
+          const x = x0 + i * (tw + 8);
+          const cols = Math.min(4, t.columns.length);
+          const cell = (tw - 6 - (cols - 1) * 3) / cols;
+          const rows = t.rows.slice(0, 5);
+          return (
+            <g key={t.id}>
+              <rect x={x} y={5} width={tw} height={H - 10} rx={4} fill="var(--surface)" stroke="var(--line-strong)" strokeWidth={1} />
+              <line x1={x} y1={15} x2={x + tw} y2={15} stroke="var(--line-strong)" strokeWidth={1} />
+              {rows.map((r, k) =>
+                Array.from({ length: cols }, (_, c) => (
+                  <rect key={`${r.id}-${c}`} x={x + 3 + c * (cell + 3)} y={19 + k * 8} width={cell} height={4} rx={1} fill={c === 0 && r.tag ? `var(--tag-${r.tag})` : roleOf(f.tables!.roles, r.id) ? "var(--brand)" : "color-mix(in srgb, var(--ink) 22%, transparent)"} />
+                )),
+              )}
+            </g>
+          );
+        })}
+      </svg>
+    );
+  }
   if (f.array && f.array.length && f.bars) {
     const vals = f.array.map((v) => (typeof v === "number" ? Math.abs(v) : 0));
     const max = Math.max(1, ...vals);

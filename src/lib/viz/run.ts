@@ -35,6 +35,16 @@ export function paramDefault<S>(p: VizParam<S>, state: S): VizParamValue {
   }
 }
 
+/**
+ * The value a field shows and sends: what the learner entered, or the param's default when nothing was entered or the
+ * picked option is gone (its file was deleted, its snapshot expired).
+ */
+export function fieldValue<S>(p: VizParam<S>, state: S, entered: string | boolean | undefined): VizParamValue {
+  if (entered === undefined) return paramDefault(p, state);
+  if (p.kind === "choice" && !paramOptions(p, state).some((o) => o.value === String(entered))) return paramDefault(p, state);
+  return entered;
+}
+
 export function defaultParams<S>(op: VizOp<S>, state: S): VizParams {
   return Object.fromEntries((op.params ?? []).map((p) => [p.id, paramDefault(p, state)]));
 }

@@ -46,6 +46,13 @@ import { ivBalancedModule } from "./iv-balanced.ts";
 import { ivHashingModule } from "./iv-hashing.ts";
 import { ivFlowsModule } from "./iv-flows.ts";
 import { ivHardModule } from "./iv-hard.ts";
+import { dePipelinesModule } from "./de-pipelines.ts";
+import { deModelingModule } from "./de-modeling.ts";
+import { deStorageModule } from "./de-storage.ts";
+import { deSparkModule } from "./de-spark.ts";
+import { deKafkaModule } from "./de-kafka.ts";
+import { deAirflowModule } from "./de-airflow.ts";
+import { deDbtModule } from "./de-dbt.ts";
 
 /** The Foundations track: from a single bit to design patterns, every step interactive. */
 export const FOUNDATIONS: Track = {
@@ -77,6 +84,12 @@ export const FOUNDATIONS: Track = {
       title: "Interview practice: every coding-interview topic",
       blurb:
         "Every topic coding interviews ask about, from arrays and two pointers to graphs, dynamic programming and SQL. Watch each idea run step by step, predict the next move, then write the solution yourself and have it checked.",
+    },
+    {
+      id: "data-eng",
+      title: "Data engineering: pipelines, warehouses and streams",
+      blurb:
+        "How data gets from the apps that make it to the people who use it: pipelines, data models, storage formats, Spark, Kafka, Airflow and dbt. Watch records move, predict where they land, then build the idea yourself.",
     },
     { id: "systems", title: "How production systems work", blurb: "Timeouts, retries, rate limits, caches, databases, deploys, observability, security and AI systems: what it takes for software to survive real traffic." },
   ],
@@ -120,6 +133,13 @@ export const FOUNDATIONS: Track = {
     ivConcurrencyModule,
     ivJavascriptModule,
     ivPandasModule,
+    dePipelinesModule,
+    deModelingModule,
+    deStorageModule,
+    deSparkModule,
+    deKafkaModule,
+    deAirflowModule,
+    deDbtModule,
     reliabilityModule,
     trafficModule,
     cachingModule,

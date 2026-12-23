@@ -74,3 +74,52 @@ export function layoutTree(nodes: TreeNode[], span: (n: TreeNode) => number = ()
   const depth = Math.max(0, ...[...pos.values()].map((p) => p.y)) + 1;
   return { pos, width, depth, kids };
 }
+
+/** A graph node's outline: centre, half width and half height. A circle has hw === hh; a pill (rounded ends) has hw > hh. */
+export type NodeBox = { x: number; y: number; hw: number; hh: number };
+
+/** Distance from a node's centre to its outline along the unit direction (ux, uy). Circle: hh. Pill: rectangle with semicircle ends. */
+export function outlineDist(hw: number, hh: number, ux: number, uy: number) {
+  const c = Math.max(0, hw - hh);
+  const ax = Math.abs(ux);
+  const ay = Math.abs(uy);
+  if (ay > 1e-9 && ax * hh <= c * ay) return hh / ay; // leaves through the flat top or bottom
+  return c * ax + Math.sqrt(Math.max(0, hh * hh - c * c * ay * ay)); // leaves through a round end
+}
+
+/**
+ * Where a straight edge from node `a` to node `b` is drawn. A directed edge starts at the source's outline and stops
+ * `gap` short of the target's outline, so the arrowhead is not hidden under a wide pill; an undirected edge runs
+ * centre to centre (the nodes are drawn over it). `mid` is the middle of the visible part, for the edge's label.
+ * If the nodes are so close that less than `minLen` would show, it falls back to a short stub that ends `gap` short of
+ * a circle of the target's half height.
+ */
+export function edgeEnds(a: NodeBox, b: NodeBox, directed: boolean, gap = 0.6, minLen = 2) {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len = Math.hypot(dx, dy) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const from = outlineDist(a.hw, a.hh, ux, uy);
+  let start = 0;
+  let end = len;
+  let seen = from;
+  if (directed) {
+    end = len - outlineDist(b.hw, b.hh, -ux, -uy) - gap;
+    start = from;
+    if (end - start < minLen) {
+      end = len - b.hh - gap;
+      start = Math.min(from, Math.max(0, end - minLen));
+    }
+    seen = start;
+  } else {
+    // the visible part of a centre-to-centre line runs outline to outline
+    const to = len - outlineDist(b.hw, b.hh, -ux, -uy);
+    if (to - seen < minLen) seen = 0;
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y, mid: { x: a.x + ux * ((seen + (seen === 0 ? len : to)) / 2), y: a.y + uy * ((seen + (seen === 0 ? len : to)) / 2) } };
+  }
+  // draw from slightly inside the source (hidden under it), so the round cap does not stick out
+  const begin = a.hw === a.hh ? 0 : Math.max(0, start - 0.5); // a circle: from its centre, as always
+  const m = a.hw === a.hh && b.hw === b.hh ? len / 2 : (start + end) / 2; // two circles: the label stays mid-way between the centres, as always
+  return { x1: a.x + ux * begin, y1: a.y + uy * begin, x2: a.x + ux * end, y2: a.y + uy * end, mid: { x: a.x + ux * m, y: a.y + uy * m } };
+}

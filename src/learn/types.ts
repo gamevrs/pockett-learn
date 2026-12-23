@@ -28,8 +28,8 @@ export interface WidgetSpec {
  * one the player falls back to something generic (see wrongAnswerHelp in QuestionInput.tsx).
  */
 /** How a blanks question highlights its code; "text" is plain. */
-export type BlanksLanguage = "python" | "javascript" | "sql" | "shell" | "cpp" | "go" | "rust" | "csharp" | "text";
-export const BLANKS_LANGUAGES: readonly BlanksLanguage[] = ["python", "javascript", "sql", "shell", "cpp", "go", "rust", "csharp", "text"];
+export type BlanksLanguage = "python" | "javascript" | "sql" | "shell" | "cpp" | "go" | "rust" | "csharp" | "yaml" | "text";
+export const BLANKS_LANGUAGES: readonly BlanksLanguage[] = ["python", "javascript", "sql", "shell", "cpp", "go", "rust", "csharp", "yaml", "text"];
 
 interface QuestionBase {
   hint?: string;

@@ -1,4 +1,4 @@
-import type { Parsed, Rng, VizGraph, VizGraphNode, VizInput, VizPoint, VizPreset } from "./types.ts";
+import type { Parsed, Rng, VizGraph, VizGraphNode, VizInput, VizPoint, VizPreset, VizRecord } from "./types.ts";
 
 /**
  * Input specs for the common shapes. Each returns a VizInput whose `parse` gives a plain-language error for anything
@@ -313,6 +313,108 @@ export function pointsInput(o: PointsOptions): VizInput<VizPoint[]> {
       return ok(pts);
     },
   };
+}
+
+// ── records and events ──
+
+export interface RecordsOptions {
+  label?: string;
+  /** Fewest and most records. Defaults 1 and 12. */
+  minLen?: number;
+  maxLen?: number;
+  /** Smallest and largest value. Defaults 1 and 9 (0 and 60 for events). */
+  min?: number;
+  max?: number;
+  /** Most different keys. Default 6, which is how many tag colours there are. */
+  maxKeys?: number;
+  /** Longest key. Default 6 characters, so `key:value` fits a block on a phone. */
+  maxKeyLen?: number;
+  /** How many records Random makes. Defaults to [6, 10], clamped into [minLen, maxLen]. */
+  randomLen?: [number, number];
+  /** The keys Random draws from (at most maxKeys of them). Keys listed twice come up twice as often: that makes skew. */
+  randomKeys?: string[];
+  default: string;
+  presets?: VizPreset[];
+}
+
+const RANDOM_KEYS = ["ana", "bo", "cy", "dee", "eli"];
+
+function keyedInput(o: RecordsOptions, events: boolean): VizInput<VizRecord[]> {
+  const minLen = o.minLen ?? 1;
+  const maxLen = o.maxLen ?? 12;
+  const min = o.min ?? (events ? 0 : 1);
+  const max = o.max ?? (events ? 60 : 9);
+  const maxKeys = o.maxKeys ?? 6;
+  const maxKeyLen = o.maxKeyLen ?? 6;
+  const [rLo, rHi] = o.randomLen ?? lengthRange(minLen, maxLen, 6, 10);
+  const randomKeys = o.randomKeys ?? RANDOM_KEYS;
+  const sep = events ? "@" : ":";
+  const what = events ? "event" : "record";
+  const things = (n: number) => `${n} ${what}${n === 1 ? "" : "s"}`;
+  const shape = events ? "`name@time`, like ana@5" : "`key:value`, like ana:5";
+  const pattern = events ? /^([A-Za-z][A-Za-z0-9_-]*)\s*@\s*(\d+)$/ : /^([A-Za-z][A-Za-z0-9_-]*)(?:\s*:\s*(\d+))?$/;
+  return {
+    kind: "records",
+    label: o.label ?? (events ? "Events, in the order they arrive" : "Records"),
+    help: `${minLen === maxLen ? things(minLen) : `${minLen} to ${things(maxLen)}`} as ${shape.replaceAll("`", "")}, separated by commas. ${events ? "Times" : "Values"} from ${min} to ${max}, at most ${maxKeys} different ${events ? "names" : "keys"}.`,
+    placeholder: events ? "ana@5, bo@7, ana@3" : "ana:5, bo:3, ana:2",
+    multiline: true,
+    default: o.default,
+    presets: o.presets ?? [],
+    random(rng: Rng) {
+      const pool = randomKeys.filter((k) => [...new Set(randomKeys)].indexOf(k) < maxKeys);
+      const n = rng.int(rLo, rHi);
+      return Array.from({ length: n }, () => `${rng.pick(pool)}${sep}${rng.int(min, max)}`).join(", ");
+    },
+    parse(text: string) {
+      const items = text.split(/[,;\n]+/).map((s) => s.trim()).filter(Boolean);
+      if (items.length < minLen) return fail(items.length === 0 ? `Type at least ${things(minLen)}.` : `Use at least ${things(minLen)} (you have ${items.length}).`);
+      if (items.length > maxLen) return fail(`Use at most ${things(maxLen)} (you have ${items.length}).`);
+      const out: VizRecord[] = [];
+      const keys = new Set<string>();
+      for (const [i, item] of items.entries()) {
+        const m = pattern.exec(item);
+        if (!m) return fail(`“${item}” is not ${events ? "an event" : "a record"}. Write it like ${events ? "ana@5" : "ana:5"}.`);
+        const key = m[1];
+        const value = m[2] === undefined ? Math.max(min, Math.min(max, 1)) : Number(m[2]);
+        if (key.length > maxKeyLen) return fail(`Keep ${events ? "names" : "keys"} to ${maxKeyLen} characters (“${key}” is longer).`);
+        if (value < min || value > max) return fail(`“${item}”: keep ${events ? "times" : "values"} between ${min} and ${max}.`);
+        keys.add(key);
+        if (keys.size > maxKeys) return fail(`Use at most ${maxKeys} different ${events ? "names" : "keys"} (“${key}” is one too many).`);
+        out.push({ id: `r${i + 1}`, key, value });
+      }
+      return ok(out);
+    },
+  };
+}
+
+/** Keyed records: "ana:5, bo:3, ana" (a missing value is 1). Parses to VizRecord[] with ids r1, r2… */
+export function recordsInput(o: RecordsOptions): VizInput<VizRecord[]> {
+  return keyedInput(o, false);
+}
+
+/**
+ * Events with a time, in the order they arrive: "ana@5, bo@7, ana@3" (the last one is late). Parses to VizRecord[] whose
+ * `value` is the time; the list order is the arrival order.
+ */
+export function eventsInput(o: RecordsOptions): VizInput<VizRecord[]> {
+  return keyedInput(o, true);
+}
+
+/**
+ * The hash the data simulators use: add up the letters' places in the alphabet (a = 1 … z = 26, digits count as
+ * themselves, anything else 0). A learner can check it by hand, which a real hash (Spark and Kafka use murmur hashes)
+ * does not allow: say so in the sim's intro. The partition is keyHash(key) % partitions.
+ */
+export function keyHash(key: string): number {
+  let h = 0;
+  for (const ch of key.toLowerCase()) h += /[a-z]/.test(ch) ? ch.charCodeAt(0) - 96 : /\d/.test(ch) ? Number(ch) : 0;
+  return h;
+}
+
+/** The sum behind keyHash, written out: "tea" is "20 + 5 + 1". */
+export function keyHashText(key: string): string {
+  return key.split("").map((ch) => keyHash(ch)).join(" + ");
 }
 
 // ── none ──

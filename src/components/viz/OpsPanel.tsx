@@ -2,7 +2,7 @@
 
 import React from "react";
 import { Play } from "lucide-react";
-import { paramDefault, paramOptions } from "@/lib/viz/run";
+import { fieldValue, paramOptions } from "@/lib/viz/run";
 import type { VizOp, VizParam } from "@/lib/viz/types";
 
 export type FieldValues = Record<string, Record<string, string | boolean>>;
@@ -63,7 +63,7 @@ export function OpsPanel({
 }
 
 function ParamField({ param: p, state, value, onChange, disabled }: { param: VizParam<unknown>; state: unknown; value: string | boolean | undefined; onChange: (v: string | boolean) => void; disabled: boolean }) {
-  const shown = value ?? paramDefault(p, state);
+  const shown = fieldValue(p, state, value);
   if (p.kind === "toggle") {
     return (
       <label className="flex h-10 cursor-pointer items-center gap-2 rounded-full border border-line bg-surface px-3 text-sm text-ink-2 has-[:checked]:border-[var(--brand)]/60 has-[:checked]:bg-tint has-[:checked]:text-ink">

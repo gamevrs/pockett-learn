@@ -1,5 +1,5 @@
 import React from "react";
-import { Activity, Atom, Binary, Bot, Boxes, CircuitBoard, Code, Cpu, Database, Gauge, LifeBuoy, ListTree, MemoryStick, Microchip, Network, Package, Puzzle, Rocket, ShieldCheck, SquareTerminal, TrafficCone, Zap, type LucideIcon } from "lucide-react";
+import { Activity, Atom, Binary, Bot, Boxes, CalendarClock, CircuitBoard, Code, Cpu, Database, Gauge, Layers, LifeBuoy, ListTree, MemoryStick, Microchip, Network, Package, Puzzle, Rocket, Rows3, Server, ShieldCheck, SquareTerminal, Table2, TrafficCone, Warehouse, Workflow, Zap, type LucideIcon } from "lucide-react";
 
 const ICONS: Record<string, LucideIcon> = {
   binary: Binary,
@@ -24,6 +24,13 @@ const ICONS: Record<string, LucideIcon> = {
   zap: Zap,
   package: Package,
   atom: Atom,
+  workflow: Workflow,
+  table: Table2,
+  warehouse: Warehouse,
+  server: Server,
+  rows: Rows3,
+  calendar: CalendarClock,
+  layers: Layers,
 };
 
 export function ModuleIcon({ icon, className = "h-5 w-5" }: { icon: string; className?: string }) {

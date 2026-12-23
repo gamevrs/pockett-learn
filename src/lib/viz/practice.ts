@@ -85,7 +85,7 @@ export function questionProblems(q: VizQuestion): string[] {
     if (!f) out.push("pick questions need a frame to tap on");
     else {
       const target = pickTarget(f);
-      if (!target) out.push(`pick answer ${JSON.stringify(q.answer)} is not an array index or node shown in the frame`);
+      if (!target) out.push(`pick answer ${JSON.stringify(q.answer)} is not an array index, node, lane, block or table row shown in the frame`);
       else for (const p of traceProblems({ frames: [f] })) out.push(`pick: ${p}`);
     }
   }
