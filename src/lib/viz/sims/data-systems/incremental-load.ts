@@ -129,7 +129,7 @@ function verdict(s: LoadState): string {
   const missing = notCopied(s).map((r) => `**${r.key}**`);
   const parts: string[] = [];
   if (repeat.length) parts.push(`${list(repeat)} ${repeat.length > 1 ? "are" : "is"} counted more than once`);
-  if (old.length) parts.push(`${list(old)} still ${old.length > 1 ? "have" : "has"} an old amount`);
+  if (old.length) parts.push(`${list(old)} still ${old.length > 1 ? "have" : "has"} an old version`);
   if (deleted.length) parts.push(`${list(deleted)} ${deleted.length > 1 ? "were" : "was"} deleted at the source`);
   if (missing.length) parts.push(`${list(missing)} ${missing.length > 1 ? "are" : "is"} not copied`);
   return parts.length ? `The copy is wrong: ${parts.slice(0, 2).join("; ")}.` : "The copy matches the source.";

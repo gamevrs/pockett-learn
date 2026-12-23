@@ -130,12 +130,15 @@ function applyNext(s: CdcState, count: number, deletes: boolean) {
     const gone = e.op === "d" && Boolean(had) && deletes;
     if (gone) frames.push(frame(now, `Event ${at} deletes **${e.key}**, so its row has to go from the replica too.`, { roles: { compare: [`e${at}`] } }, { struck: [`r-${e.key}`], roles: { removed: [`r-${e.key}`] } }, { line }));
     now = { ...now, replica: applyEvent(now.replica, e, deletes), position: at + 1, seen: Math.max(now.seen, at + 1) };
+    // a repeated old value stays wrong only until the last event for that item that was applied before the crash
+    const rest = now.log.slice(at + 1, s.seen).filter((x) => x.key === e.key);
+    const tail = rest.some((x) => x.op !== "d" || deletes) ? " for a moment. A later event puts it right." : rest.length ? "." : ", its newest value so far.";
     let note: string;
     if (gone) note = `**${e.key}** is gone from the replica. ${now.replica.length ? `${plural(now.replica.length, "row")} left.` : "No rows are left."}`;
     else if (e.op === "d") note = had ? `Event ${at} deletes **${e.key}**, but this copier ignores deletes. The row stays.` : `Event ${at} deletes **${e.key}**, which is ${again ? "already gone" : "not here"}. Nothing to do.`;
-    else if (!had) note = again ? `Event ${at} again: **${e.key}** comes back with ${e.value} for a moment. A later event puts it right.` : `Event ${at}: **${e.key}** is new, so it is added with ${e.value}.`;
+    else if (!had) note = again ? `Event ${at} again: **${e.key}** comes back with ${e.value}${tail}` : `Event ${at}: **${e.key}** is new, so it is added with ${e.value}.`;
     else if (had.value === e.value) note = `Event ${at}${again ? " again" : ""}: **${e.key}** is set to ${e.value}, which it already was. No harm done.`;
-    else note = again ? `Event ${at} again: **${e.key}** goes back to ${e.value} for a moment. A later event puts it right.` : `Event ${at}: **${e.key}** goes from ${had.value} to ${e.value}.`;
+    else note = again ? `Event ${at} again: **${e.key}** goes back to ${e.value}${tail}` : `Event ${at}: **${e.key}** goes from ${had.value} to ${e.value}.`;
     const shown = now.replica.some((r) => r.key === e.key) ? [`r-${e.key}`] : [];
     frames.push(frame(now, note, { active: [`e${at}`] }, { roles: e.op === "d" ? { pivot: shown } : { swap: shown } }, { line }));
   }
