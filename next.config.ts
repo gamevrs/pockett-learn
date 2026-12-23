@@ -86,6 +86,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   reactCompiler: true,
   poweredByHeader: false,
+  experimental: {
+    // Always compile production builds from scratch. Vercel restores .next/cache between deployments, and on 2026-12-23 a
+    // release went out with the previous globals.css: its new colour tokens were missing on the live site.
+    turbopackFileSystemCacheForBuild: false,
+  },
   turbopack: {
     rules: {
       "*.css": {
