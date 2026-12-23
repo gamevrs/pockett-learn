@@ -10,7 +10,7 @@ const P = (...parts: string[]) => parts.join("\n\n");
 const ORDERED = String.raw`
 let q = result.sql.replace(/--.*|\/\*[\s\S]*?\*\/|'[^']*'/g, " ");
 while (/\([^()]*\)/.test(q)) q = q.replace(/\([^()]*\)/g, " ");
-assert(/\border\s+by\b/i.test(q), "The rows came out in the right order by luck. End the query with ORDER BY lag DESC, part");`;
+assert(/\border\s+by\b/i.test(q), "The rows came out in the right order by luck. End the query with ORDER BY lag DESC");`;
 
 // ── trace data ──
 
@@ -810,7 +810,7 @@ commits
  search    | 0    | 12410
  search    | 3    | 90
 `),
-          "For the group `warehouse`, return `part` and `lag` for **every** partition. Partition 3 is new, and the group has not committed anything there. It will start at the first offset that still exists, so its lag is `end_offset - first_offset`. Put the largest lag first, and equal lags in order of `part`.",
+          "For the group `warehouse`, return `part` and `lag` for **every** partition. Partition 3 is new, and the group has not committed anything there. It will start at the first offset that still exists, so its lag is `end_offset - first_offset`. Put the largest lag first.",
         ),
         language: "sql",
         setup: `CREATE TABLE ends (part INTEGER PRIMARY KEY, first_offset INTEGER, end_offset INTEGER);
@@ -825,7 +825,7 @@ JOIN commits c ON c.part = e.part;
   e.end_offset - COALESCE(c.next_offset, e.first_offset) AS lag
 FROM ends e
 LEFT JOIN commits c ON c.part = e.part AND c.grp = 'warehouse'
-ORDER BY lag DESC, e.part;
+ORDER BY lag DESC;
 `,
         tests: [
           { id: "t1", description: "one row for each partition", assertionCode: `assertEqual(rows.map((r) => r.part).sort(), [0, 1, 2, 3], "Expected each partition exactly once. A partition without a commit must stay (LEFT JOIN, with the group in the ON clause), and the search group must not add rows");` },
