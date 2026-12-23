@@ -40,10 +40,10 @@ export const deDbtLessonsA: ConceptLesson[] = [
           "dbt does not move data out of the warehouse, and it does not load it either. The warehouse runs every query; dbt only sends the right SQL in the right order. Your whole project is plain text, so it lives in Git and gets reviewed like code.\n\n" +
           txt(`
 loans_project/
-  dbt_project.yml          settings
+  dbt_project.yml     settings
   models/
-    overdue_loans.sql      one SELECT = one model
-    schema.yml             descriptions and tests
+    overdue_loans.sql   one model
+    schema.yml          docs, tests
 `) +
           "\n`dbt build` runs the models and their tests together. dbt has two major versions in use today: v1 (written in Python, long known as dbt Core) and v2 (written in Rust, first announced as the Fusion engine). They read the same kind of project. The last lesson of this module compares them.",
       },
@@ -370,7 +370,7 @@ group by d.dock_name;
         title: "Pay at read time or at build time",
         body:
           "A cinema has a `tickets` table. A model counts tickets per film. dbt can store that result in different ways, called **materializations**. They trade freshness against speed:\n\n" +
-          "| Materialization | What dbt does | The cost lands on |\n|---|---|---|\n| `view` (the default) | `create view`: a saved query | every reader, every time |\n| `table` | `create table as`: stores the rows | the build; rows go stale until the next run |\n| `incremental` | adds or updates only new rows (next lesson) | the build, but a smaller one |\n| `ephemeral` | stores nothing; pastes the SELECT into models that use it as a CTE | whoever uses it |\n\n" +
+          "- **`view`** (the default): `create view`, a saved query. The cost lands on every reader, every time.\n- **`table`**: `create table as`, which stores the rows. The cost lands on the build, and rows go stale until the next run.\n- **`incremental`**: adds or updates only new rows (next lesson). The cost lands on the build, but a smaller one.\n- **`ephemeral`**: stores nothing; pastes the SELECT into models that use it as a CTE. The cost lands on whoever uses it.\n\n" +
           "(Databases also offer *materialized views*, which the warehouse refreshes by itself. dbt can manage those on some platforms.)\n\nYou set it in three places, and the most specific wins:\n\n" +
           yaml(`
 # dbt_project.yml: for whole folders
@@ -531,12 +531,17 @@ group by film;
         body:
           "A smart thermostat sends a reading every few minutes, and `daily_kwh` adds them up per day. Rebuilding the whole table each night re-reads years of data to add one day. An **incremental** model builds the table once, then each run **adds or updates only the recent rows**.\n\n" +
           sql(`
-{{ config(materialized='incremental', unique_key='day') }}
+{{ config(
+    materialized='incremental',
+    unique_key='day'
+) }}
 
 select day, sum(kwh) as kwh
 from {{ ref('stg_readings') }}
 {% if is_incremental() %}
-  where day >= (select max(day) from {{ this }})
+  where day >= (
+    select max(day) from {{ this }}
+  )
 {% endif %}
 group by day
 `) +
@@ -634,12 +639,17 @@ group by day
         question: {
           type: "blanks",
           language: "sql",
-          code: `{{ config(materialized='___', unique_key='day') }}
+          code: `{{ config(
+    materialized='___',
+    unique_key='day'
+) }}
 
 select day, sum(kwh) as kwh
 from {{ ref('stg_readings') }}
 {% if ___() %}
-  where day >= (select max(day) from {{ ___ }})
+  where day >= (
+    select max(day) from {{ ___ }}
+  )
 {% endif %}
 group by day`,
           answers: [["incremental"], ["is_incremental"], ["this"]],

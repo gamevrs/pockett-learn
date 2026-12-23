@@ -112,7 +112,7 @@ export const deModelingLessonsA: ConceptLesson[] = [
         question: {
           type: "blanks",
           language: "sql",
-          code: "SELECT {{0}}, COUNT(*) AS n_lines, SUM(price) AS items\nFROM lines\nGROUP BY {{1}};",
+          code: "SELECT {{0}},\n  COUNT(*) AS n_lines,\n  SUM(price) AS items\nFROM lines\nGROUP BY {{1}};",
           answers: [["receipt"], ["receipt"]],
           options: ["receipt", "receipt", "item", "line", "price"],
           hint: "The column that is the same for every line of one receipt.",
@@ -298,10 +298,11 @@ ORDER BY r.receipt;
         body:
           "Old trips only stored the code. The station list keeps one row per station, with the dates it was open:\n\n" +
           txt(`
-stations: key | code | name     | opened     | closed
-          1   | N3   | Dock 3   | 2026-01-10 | NULL
-          2   | N7   | Elm St   | 2026-01-10 | 2026-05-10
-          3   | N7   | Park Ave | 2026-05-10 | NULL
+stations
+key|code|name    |opened    |closed
+1  |N3  |Dock 3  |2026-01-10|NULL
+2  |N7  |Elm St  |2026-01-10|2026-05-10
+3  |N7  |Park Ave|2026-05-10|NULL
 `) + "\n" + txt(`
 trips: trip | code | day
        1    | N7   | 2026-04-02
@@ -450,10 +451,14 @@ members: id | name | club_id
         3  | Cy   | 2
         4  | Dee  | NULL
 `) + "\n" + txt(`
-clubs: id | name     | room_id      rooms: id | label | floor
-       1  | chess    | 10                  10 | R7    | 2
-       2  | choir    | 11                  11 | R2    | 1
+clubs: id | name     | room_id
+       1  | chess    | 10
+       2  | choir    | 11
        3  | robotics | 10
+`) + "\n" + txt(`
+rooms: id | label | floor
+       10 | R7    | 2
+       11 | R2    | 1
 `) +
           "\nBuild the flat table: one row per **member** with `member`, `club`, `room` and `floor`. Dee has no club yet and must still be listed, with NULLs. Robotics has no members and must not appear. Order by `member`.",
         language: "sql",
@@ -589,17 +594,22 @@ ORDER BY m.name;
         body:
           "Tickets are sold in bundles, so the fact has a `qty`:\n\n" +
           txt(`
-fact_ticket: ticket | film_key | day_key | qty | price
-             1      | 1        | 1       | 2   | 9
-             2      | 2        | 2       | 1   | 12
-             3      | 1        | 2       | 3   | 12
-             4      | 2        | 2       | 2   | 12
-             5      | 3        | 1       | 1   | 10
+fact_ticket
+ticket|film_key|day_key|qty|price
+1     |1       |1      |2  |9
+2     |2       |2      |1  |12
+3     |1       |2      |3  |12
+4     |2       |2      |2  |12
+5     |3       |1      |1  |10
 `) + "\n" + txt(`
-dim_film: film_key | genre      dim_day: day_key | weekday
-          1        | scifi              1       | Fri
-          2        | comedy             2       | Sat
+dim_film: film_key | genre
+          1        | scifi
+          2        | comedy
           3        | horror
+`) + "\n" + txt(`
+dim_day: day_key | weekday
+         1       | Fri
+         2       | Sat
 `) +
           "\n`price` is per ticket. Return `genre`, `weekday` and `revenue` (price times qty, added up), ordered by `genre`, then `weekday`.",
         language: "sql",

@@ -100,8 +100,13 @@ export const deAirflowLessonsA: ConceptLesson[] = [
         title: "Run tasks in dependency order",
         body: "Airflow does not run in your browser, so here you write the **idea** in plain Python. Write `run_pipeline(tasks, deps, failing)`. `tasks` lists the task names in **any** order, `deps` maps a task to the tasks it needs, and `failing` is a set of tasks that fail when they run.\n\nReturn a dict of each task's final state: `\"success\"`, `\"failed\"` (it ran and failed) or `\"upstream_failed\"` (it never ran, because a task it needs did not succeed).\n\n" +
           py(`
-run_pipeline(["clean", "download"], {"clean": ["download"]}, {"download"})
-# {"download": "failed", "clean": "upstream_failed"}
+run_pipeline(
+    ["clean", "download"],
+    {"clean": ["download"]},
+    {"download"},
+)
+# {"download": "failed",
+#  "clean": "upstream_failed"}
 `),
         language: "python",
         starter: `def run_pipeline(tasks, deps, failing):
@@ -169,7 +174,9 @@ from airflow.sdk import dag, task
 
 @dag(
     schedule="@daily",
-    start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
     catchup=False,
     tags=["library"],
 )
@@ -180,7 +187,10 @@ def overdue_digest():
 
     @task
     def send_digest(book_ids):
-        print(f"{len(book_ids)} books overdue")
+        print(
+            f"{len(book_ids)} "
+            "books overdue"
+        )
 
     send_digest(find_overdue())
 
@@ -196,17 +206,38 @@ overdue_digest()
           py(`
 import pendulum
 from airflow.sdk import DAG
-from airflow.providers.standard.operators.bash import BashOperator
+from airflow.providers.standard.operators.bash import (
+    BashOperator,
+)
 
 with DAG(
     dag_id="nightly_backup",
     schedule="@daily",
-    start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
     catchup=False,
 ) as dag:
-    dump = BashOperator(task_id="dump", bash_command="pg_dump shop > /tmp/shop.sql")
-    upload = BashOperator(task_id="upload", bash_command="cp /tmp/shop.sql /backups/")
-    prune = BashOperator(task_id="prune", bash_command="find /backups -mtime +30 -delete")
+    dump = BashOperator(
+        task_id="dump",
+        bash_command=(
+            "pg_dump shop "
+            "> /tmp/shop.sql"
+        ),
+    )
+    upload = BashOperator(
+        task_id="upload",
+        bash_command=(
+            "cp /tmp/shop.sql /backups/"
+        ),
+    )
+    prune = BashOperator(
+        task_id="prune",
+        bash_command=(
+            "find /backups "
+            "-mtime +30 -delete"
+        ),
+    )
 
     dump >> upload >> prune
 `) +
@@ -220,7 +251,9 @@ with DAG(
           type: "blanks",
           language: "python",
           code: `from airflow.___ import dag, task
-from airflow.providers.___.operators.bash import BashOperator`,
+from airflow.providers.___.operators.bash import (
+    BashOperator,
+)`,
           answers: [["sdk"], ["standard"]],
           options: ["sdk", "standard", "core", "decorators", "operators"],
           hint: "The first one is the package for authoring DAGs; the second is the provider that holds the everyday operators.",
@@ -337,7 +370,23 @@ b.downstream    # [c]
       {
         kind: "explain",
         title: "Reading Airflow 2 code",
-        body: "You will meet older DAG files. These are the differences you will see first:\n\n| Airflow 2 file | Airflow 3 |\n| --- | --- |\n| `from airflow import DAG` | `from airflow.sdk import DAG` |\n| `from airflow.decorators import dag, task` | `from airflow.sdk import dag, task` |\n| `from airflow.operators.bash import BashOperator` | `from airflow.providers.standard.operators.bash import BashOperator` |\n| `schedule_interval=\"@daily\"` | `schedule=\"@daily\"` (there is one `schedule` argument; `schedule_interval` and `timetable` are gone) |\n| `context[\"execution_date\"]` | `logical_date` (`execution_date` is no longer in the task context) |\n| `catchup` defaulted to on | `catchup` defaults to **off** |\n\nThe next lessons explain the last three. Airflow 3 also removed SubDAGs (use task groups) and SLAs (replaced by deadline alerts), and tasks can no longer open the Airflow database directly.",
+        body: "You will meet older DAG files. These are the differences you will see first. The imports change like this:\n\n" +
+          py(`
+# Airflow 2 file
+from airflow import DAG
+from airflow.decorators import dag, task
+from airflow.operators.bash import (
+    BashOperator,
+)
+
+# Airflow 3
+from airflow.sdk import DAG
+from airflow.sdk import dag, task
+from airflow.providers.standard.operators.bash import (
+    BashOperator,
+)
+`) +
+          "\n\nThe rest, as pairs:\n\n- `schedule_interval=\"@daily\"` becomes `schedule=\"@daily\"`. There is one `schedule` argument; `schedule_interval` and `timetable` are gone.\n- `context[\"execution_date\"]` becomes `logical_date`. `execution_date` is no longer in the task context.\n- `catchup` defaulted to on; it now defaults to **off**.\n\nThe next lessons explain the last three. Airflow 3 also removed SubDAGs (use task groups) and SLAs (replaced by deadline alerts), and tasks can no longer open the Airflow database directly.",
       },
       {
         kind: "question",
@@ -429,12 +478,19 @@ b.downstream    # [c]
         body: "This is the biggest change from Airflow 2 in this module.\n\n- **Airflow 2:** a cron string or `timedelta` gave a **data interval** timetable. A run for Monday started on Tuesday 00:00, and its `execution_date` was Monday 00:00.\n- **Airflow 3:** a cron string such as `\"@daily\"` gives a **trigger** timetable (`CronTriggerTimetable`) by default. The run starts **at** the cron time, and `data_interval_start` equals `data_interval_end`. A bare `timedelta` becomes a `DeltaTriggerTimetable` in the same way.\n\nThe settings behind it are `create_cron_data_intervals` and, for a `timedelta`, `create_delta_data_intervals`. Both are `False` by default in Airflow 3. If your code means \"the day that just ended\", say so with a data interval timetable:\n\n" +
           py(`
 import pendulum
-from airflow.sdk import dag, CronDataIntervalTimetable
+from airflow.sdk import (
+    dag,
+    CronDataIntervalTimetable,
+)
 
 
 @dag(
-    schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
-    start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
+    schedule=CronDataIntervalTimetable(
+        "0 0 * * *", timezone="UTC"
+    ),
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
     catchup=False,
 )
 def daily_rides(): ...
@@ -480,10 +536,16 @@ daily_rides()
         question: {
           type: "blanks",
           language: "python",
-          code: `from airflow.sdk import dag, CronDataIntervalTimetable, CronTriggerTimetable
+          code: `from airflow.sdk import (
+    dag,
+    CronDataIntervalTimetable,
+    CronTriggerTimetable,
+)
 
 @dag(
-    schedule=___("0 0 * * *", timezone="UTC"),
+    schedule=___(
+        "0 0 * * *", timezone="UTC"
+    ),
     catchup=___,
 )
 def daily_rides(): ...`,
@@ -498,8 +560,10 @@ def daily_rides(): ...`,
         title: "The window of a run",
         body: "Write `data_interval(run_after, timetable)`. `run_after` is an ISO date such as `\"2026-03-05\"` (midnight). `timetable` is `\"interval\"` for a daily data interval timetable or `\"trigger\"` for a daily trigger timetable. Return `(start, end)` as ISO date strings.\n\n- `\"interval\"`: the window is the **previous** day up to `run_after`.\n- `\"trigger\"`: the window has no width, so start and end are both `run_after`.\n- Anything else: raise `ValueError`.\n\n" +
           py(`
-data_interval("2026-03-05", "interval")  # ("2026-03-04", "2026-03-05")
-data_interval("2026-03-05", "trigger")   # ("2026-03-05", "2026-03-05")
+data_interval("2026-03-05", "interval")
+# ("2026-03-04", "2026-03-05")
+data_interval("2026-03-05", "trigger")
+# ("2026-03-05", "2026-03-05")
 `),
         language: "python",
         starter: `from datetime import date, timedelta
@@ -608,12 +672,23 @@ from airflow.sdk import dag, task
 
 @dag(
     schedule="@daily",
-    start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
     catchup=False,
-    default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},
+    default_args={
+        "retries": 2,
+        "retry_delay": timedelta(
+            minutes=5
+        ),
+    },
 )
 def sheet_music():
-    @task(execution_timeout=timedelta(minutes=30))
+    @task(
+        execution_timeout=timedelta(
+            minutes=30
+        )
+    )
     def ocr_page(): ...
 
     ocr_page()
@@ -681,8 +756,14 @@ def drop_temp_tables(): ...
         title: "Decide with a trigger rule",
         body: "Write `decide(rule, upstream)`, the check the scheduler makes for a task. `upstream` is a list of the states of its upstream tasks: `\"success\"`, `\"failed\"`, `\"upstream_failed\"` or `\"running\"` (not finished yet). Return:\n\n- `\"run\"` when the rule is met,\n- `\"wait\"` when it might still be met once running tasks finish,\n- `\"never\"` when it can no longer be met.\n\nSupport `all_success`, `all_done`, `one_success` and `all_failed`. Both `failed` and `upstream_failed` count as failed for the rules that look at failures.\n\n" +
           py(`
-decide("all_success", ["success", "running"])   # "wait"
-decide("one_success", ["success", "running"])   # "run"
+# "wait"
+decide(
+    "all_success", ["success", "running"]
+)
+# "run"
+decide(
+    "one_success", ["success", "running"]
+)
 `),
         language: "python",
         starter: `def decide(rule, upstream):

@@ -124,7 +124,7 @@ export const deModelingLessonsB: ConceptLesson[] = [
         question: {
           type: "blanks",
           language: "sql",
-          code: "SELECT city FROM dim_member\nWHERE member = 'bo'\n  AND valid_from {{0}} 12\n  AND (valid_to IS NULL OR 12 {{1}} valid_to);",
+          code: "SELECT city FROM dim_member\nWHERE member = 'bo'\n  AND valid_from {{0}} 12\n  AND (\n    valid_to IS NULL\n    OR 12 {{1}} valid_to\n  );",
           answers: [["<="], ["<"]],
           options: ["<=", "<", ">", ">="],
           hint: "It started on or before day 12, and it ends after day 12.",
@@ -167,12 +167,13 @@ ORDER BY member, valid_from;
         body:
           "Now the history table exists, and `orders` should be described with the city the member had **when they ordered**:\n\n" +
           txt(`
-dim_member: member | city   | valid_from | valid_to
-            ana    | Lisbon | 1          | 9
-            ana    | Porto  | 9          | 20
-            ana    | Oslo   | 20         | NULL
-            bo     | Oslo   | 3          | NULL
-            cy     | Rome   | 12         | NULL
+dim_member
+member|city  |valid_from|valid_to
+ana   |Lisbon|1         |9
+ana   |Porto |9         |20
+ana   |Oslo  |20        |NULL
+bo    |Oslo  |3         |NULL
+cy    |Rome  |12        |NULL
 `) + "\n" +
           txt(`
 orders: id | member | day
@@ -485,10 +486,12 @@ ORDER BY visitor, session;
         body:
           "Orders with their items as JSON:\n\n" +
           txt(`
-orders: id | cust | items
-        1  | ana  | [{"sku":"tea","qty":2},{"sku":"bun","qty":1}]
-        2  | bo   | [{"sku":"pie","qty":3}]
-        3  | cy   | []
+orders
+id | cust | items
+1  | ana  | [{"sku":"tea","qty":2},
+              {"sku":"bun","qty":1}]
+2  | bo   | [{"sku":"pie","qty":3}]
+3  | cy   | []
 `) +
           "\nReturn `id`, `sku` and `qty`: one row per item. Order 3 has no items and must still appear once, with NULL `sku` and `qty`. Order by `id`, then `sku`.",
         language: "sql",
@@ -605,7 +608,7 @@ ORDER BY o.id, sku;
         question: {
           type: "blanks",
           language: "sql",
-          code: "SELECT van, SUM(orders * avg_order) * 1.0 / {{0}}(orders) AS avg_order\nFROM agg_van_day\nGROUP BY van;",
+          code: "SELECT van, SUM(orders * avg_order) * 1.0\n    / {{0}}(orders) AS avg_order\nFROM agg_van_day\nGROUP BY van;",
           answers: [["SUM"]],
           options: ["SUM", "AVG", "COUNT", "MAX"],
           hint: "The weights are the number of orders: add them up.",
