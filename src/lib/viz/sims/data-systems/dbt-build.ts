@@ -1,6 +1,6 @@
 import type { TraceGraph } from "../../../../learn/widgets/iv/model.ts";
 import { defineSim, type Parsed, type Rng, type VizFrame, type VizGraph, type VizInput, type VizQuestion } from "../../types.ts";
-import { ancestors, childrenOf, descendants, ids, isSource, MAX_NODES, parentsOf, parseNames, parseProject, buildOrder, outcomes, select, unselectedParents, usesState, type How, type Outcome } from "./_dbt.ts";
+import { ancestors, childrenOf, descendants, ids, isSource, MAX_NODES, parentsOf, parseNames, parseProject, buildOrder, outcomes, select, sourceSelector, unselectedParents, usesState, type How, type Outcome } from "./_dbt.ts";
 
 /**
  * A dbt project as a graph of models. Select some nodes with dbt's selector syntax (`+x`, `x+`, `2+x`, `@x`, `a+,+b`,
@@ -96,7 +96,7 @@ function describe(t: string) {
 function runSelect(s: State, selector: string, exclude: string, changed: Set<string>) {
   const g = s.graph;
   const words = selector.trim();
-  const sel = select(g, words === "" ? ids(g).map((id) => id).join(" ") : words, changed);
+  const sel = select(g, words, changed);
   if (!sel.ok) return { error: sel.error };
   const ex = exclude.trim() ? select(g, exclude, changed) : null;
   if (ex && !ex.ok) return { error: ex.error };
@@ -142,7 +142,7 @@ function runSelect(s: State, selector: string, exclude: string, changed: Set<str
 
 function runBuild(s: State, selector: string, changed: Set<string>, breaks: string, how: How, defer: boolean) {
   const g = s.graph;
-  const sel = select(g, selector.trim() === "" ? ids(g).join(" ") : selector.trim(), changed);
+  const sel = select(g, selector, changed);
   if (!sel.ok) return { error: sel.error };
   const selected = sel.picked;
   const order = buildOrder(g, selected);
@@ -176,7 +176,7 @@ function runBuild(s: State, selector: string, changed: Set<string>, breaks: stri
       const cause = parentsOf(g, id).filter((p) => selected.has(p) && !isSource(p) && ["testfail", "modelfail", "missing", "skipped"].includes(result[p]));
       done.push(id);
       badges[id] = "skipped";
-      show(`**${id}** is skipped: ${bold(cause)} ${cause.length === 1 ? "did" : "did not"} not finish cleanly, so its input cannot be trusted. It keeps its old data.`, 3, [id]);
+      show(`**${id}** is skipped: ${bold(cause)} did not finish cleanly, so its input cannot be trusted.`, 3, [id]);
       continue;
     }
     const miss = unselectedParents(g, selected, id);
@@ -213,9 +213,10 @@ function runBuild(s: State, selector: string, changed: Set<string>, breaks: stri
   const passed = n.filter((o) => o === "ok" || o === "warn").length;
   const failed = n.filter((o) => ["testfail", "modelfail", "missing"].includes(o)).length;
   const skipped = n.filter((o) => o === "skipped").length;
+  const warned = n.filter((o) => o === "warn").length;
   const fromProd = defer ? unselected.filter((u) => order.some((m) => unselectedParents(g, selected, m).includes(u))) : [];
   show(
-    `${passed} passed, ${failed} failed, ${skipped} skipped.${skipped ? " Skipped models did not run, so they still hold yesterday's rows." : ""}${fromProd.length ? ` ${plural(fromProd.length, "model")} read from prod.` : ""}`,
+    `${passed} passed${warned ? " (one with a warning)" : ""}, ${failed} failed, ${skipped} skipped.${skipped ? " Skipped models did not run." : ""}${fromProd.length ? ` ${plural(fromProd.length, "model")} read from prod.` : ""}`,
     1,
   );
   return { frames, result: `${passed} passed, ${failed} failed, ${skipped} skipped` };
@@ -241,7 +242,7 @@ export default defineSim<State, VizGraph>({
   category: "data-systems",
   summary: "Select models with dbt's selector syntax, then build and watch a failing test hold back what depends on it.",
   intro:
-    "A dbt project is a graph: each **model** is a SELECT statement, and an arrow means \"is used by\". Names starting with `raw_` are **sources**, tables that other tools load.\n\n**Select** turns a selector such as `+fct_rides`, `stg_rides+`, `2+fct_rides`, `@stg_rides` or `state:modified+` into a set of nodes. A plus before a name adds everything upstream, a plus after adds everything downstream, a space joins sets and a comma keeps only what both parts pick. Type the models you changed in **Changed models** to try `state:modified+`.\n\n**Build** runs the selected models parents first, each followed by a unique test on its key. Pick a model that breaks and how: whatever depends on it is skipped. If you select only some models, the parents you left out do not exist in your empty dev schema, so the build fails unless **Defer to prod** lets `ref` read them from production.",
+    "A dbt project is a graph: each **model** is a SELECT statement, and an arrow means \"is used by\". Names starting with `raw_` are **sources**, tables that other tools load.\n\n**Select** turns a selector such as `+fct_rides`, `stg_rides+`, `2+fct_rides`, `@stg_rides` or `state:modified+` into a set of nodes. A plus before a name adds everything upstream, a plus after adds everything downstream, a space joins sets and a comma keeps only what both parts pick. A source needs its full form: `source:raw.rides` for `raw_rides`. Type the models you changed in **Changed models** to try `state:modified+`.\n\n**Build** runs the selected models parents first, each followed by a unique test on its key. Pick a model that breaks and how: whatever depends on it is skipped. If you select only some models, the parents you left out do not exist in your empty dev schema, so the build fails unless **Defer to prod** lets `ref` read them from production.",
   kind: "algorithm",
   keywords: ["dbt", "select", "selector", "state:modified", "defer", "slim ci", "lineage", "dag", "build", "test failure", "skip downstream", "ref"],
   complexity: [
@@ -324,7 +325,7 @@ export default defineSim<State, VizGraph>({
           else if (d === 2) selector = rng.pick([`2+${x}`, `${x}+1`, `1+${x}+1`, `+${x}+1`]);
           else {
             const pair = ids(g).flatMap((a) => [...descendants(g, [a])].map((b) => [a, b] as const)).filter(([a, b]) => !isSource(b) && !childrenOf(g, a).includes(b));
-            selector = pair.length && rng.chance(0.6) ? ((q) => `${q[0]}+,+${q[1]}`)(rng.pick(pair)) : `@${x}`;
+            selector = pair.length && rng.chance(0.6) ? ((q) => `${isSource(q[0]) ? sourceSelector(q[0]) : q[0]}+,+${q[1]}`)(rng.pick(pair)) : `@${x}`;
           }
           const sel = select(g, selector);
           if (!sel.ok) continue;
@@ -334,10 +335,12 @@ export default defineSim<State, VizGraph>({
             ? "A comma keeps only the nodes that both parts pick."
             : selector.startsWith("@")
               ? "`@` selects the node, everything downstream, and everything those descendants need."
-              : "A number after or before the + limits how many steps it goes.";
+              : /\d/.test(selector.replace(x, ""))
+                ? "A number next to the + limits how many steps it goes. A + without a number goes all the way."
+                : "A + before the name adds everything upstream, a + after it everything downstream.";
           return {
             kind: "number",
-            prompt: `\`dbt ls --select "${selector}"\`. How many nodes does it pick? Sources count: they are nodes too.`,
+            prompt: `\`dbt ls --select "${selector}"\`. How many models and sources does it pick? (Leave tests out.)`,
             answer: n,
             explanation: `${help} The picked nodes are ${list([...sel.picked].sort())}, which is ${n}.`,
             frame: { graph: graphOf(g, { badges: sourceBadges(g) }), note: `${plural(g.nodes.length, "node")} in the project.` },
@@ -359,7 +362,7 @@ export default defineSim<State, VizGraph>({
             const pool = ids(g).filter((id) => !isSource(id) && (id === x || up.has(id)));
             selector = d === 2 ? `${rng.pick(pool)}+` : `${rng.pick(pool)}+`;
           }
-          const sel = select(g, selector || ids(g).join(" "));
+          const sel = select(g, selector);
           if (!sel.ok || !sel.picked.has(x)) continue;
           const res = outcomes(g, sel.picked, x, "test", false);
           const n = Object.values(res).filter((o) => o === "skipped").length;

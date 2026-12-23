@@ -213,7 +213,7 @@ bytes_read(w, 100, ["fare"], "row")
         title: "How many bits?",
         body: "With 2 bits you can write 4 different ids, with 3 bits 8, with 4 bits 16.\n\nThe courier adds two states, so there are now **5** distinct values. A column has **1,000,000** rows. How many **bytes** do the bit-packed ids take? (8 bits are 1 byte. Leave out the dictionary.)",
         question: { type: "number", answer: 375000, unit: "bytes", hint: "First find the smallest number of bits that gives at least 5 different ids." },
-        explanation: "Five ids need **3 bits**: 3 × 1,000,000 ÷ 8 = **375,000 bytes**. We checked with a real Parquet file (PyArrow 21, five random states): 377,116 bytes for the column with its dictionary and headers, against 12.6 million written plainly.",
+        explanation: "Five ids need **3 bits**: 3 × 1,000,000 ÷ 8 = **375,000 bytes**. We checked with a real Parquet file (PyArrow 21, five random states with somewhat longer names): 377,116 bytes for the column with its dictionary and headers, against 12.6 million written plainly.",
       },
       {
         kind: "question",
@@ -270,7 +270,7 @@ bytes_read(w, 100, ["fare"], "row")
         kind: "explain",
         title: "Then a general compressor",
         body:
-          "Encoding uses what we know about a column. **Compression** (Snappy, zstd, gzip) knows nothing: it looks for repeated patterns in any bytes. Columnar files do both, encoding first.\n\nThe million parcel states again, measured with PyArrow 21:\n\n| Column size in bytes | Random order | Sorted |\n| --- | --- | --- |\n| Plain | 12,599,843 | 12,599,870 |\n| Plain + zstd | 1,200,225 | 2,273 |\n| Dictionary and runs | 377,116 | 148 |\n| Dictionary and runs + zstd | 335,795 | 167 |\n\nThe last row shows that a compressor has little left to do after a good encoding, and can even add a few bytes.\n\n**Which codec?** Snappy is quick and shrinks less. zstd shrinks more for a little more CPU time. Spark writes Parquet with Snappy by default, Iceberg with zstd.\n\n**Why not just gzip a CSV?** A gzip file can only be read from the start, so ten machines cannot share one. Parquet compresses small pieces on their own, so readers can start at any of them.",
+          "Encoding uses what we know about a column. **Compression** (Snappy, zstd, gzip) knows nothing: it looks for repeated patterns in any bytes. Columnar files do both, encoding first.\n\nThe same measured file, one million parcel states written with PyArrow 21:\n\n| Column size in bytes | Random order | Sorted |\n| --- | --- | --- |\n| Plain | 12,599,843 | 12,599,870 |\n| Plain + zstd | 1,200,225 | 2,273 |\n| Dictionary and runs | 377,116 | 148 |\n| Dictionary and runs + zstd | 335,795 | 167 |\n\nThe last row shows that a compressor has little left to do after a good encoding, and can even add a few bytes.\n\n**Which codec?** Snappy is quick and shrinks less. zstd shrinks more for a little more CPU time. Spark writes Parquet with Snappy by default, Iceberg with zstd.\n\n**Why not just gzip a CSV?** A gzip file can only be read from the start, so ten machines cannot share one. Parquet compresses small pieces on their own, so readers can start at any of them.",
       },
       {
         kind: "question",

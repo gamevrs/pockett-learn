@@ -32,6 +32,8 @@ function distances(names: string[], edges: Edge[]) {
 
 const up = (d: ReturnType<typeof distances>, names: string[], x: string, n: number) => names.filter((y) => d[y][x] < Infinity && d[y][x] <= n);
 const down = (d: ReturnType<typeof distances>, names: string[], x: string, n: number) => names.filter((y) => d[x][y] < Infinity && d[x][y] <= n);
+/** How dbt's --select names a node: sources need source:raw.<table>. */
+const ref = (n: string) => (n.startsWith("raw_") ? n.replace("raw_", "source:raw.") : n);
 const sorted = (xs: Iterable<string>) => [...new Set(xs)].sort();
 
 /** A build by passes: a model is skipped when a selected parent model failed or was skipped. */
@@ -77,8 +79,8 @@ export default function test(t: VizTestKit) {
       [`1+${x}+2`, [...up(d, names, x, 1), ...down(d, names, x, 2)]],
       [x, [x]],
       [`@${x}`, (() => { const D = down(d, names, x, Infinity); return names.filter((n) => D.some((q) => d[n][q] < Infinity)); })()],
-      [`${x}+,+${y}`, names.filter((n) => d[x][n] < Infinity && d[n][y] < Infinity)],
-      [`${x}+ +${y}`, [...down(d, names, x, Infinity), ...up(d, names, y, Infinity)]],
+      [`${x}+,+${ref(y)}`, names.filter((n) => d[x][n] < Infinity && d[n][y] < Infinity)],
+      [`${x}+ +${ref(y)}`, [...down(d, names, x, Infinity), ...up(d, names, y, Infinity)]],
     ];
     for (const [selector, want] of cases) {
       const out = t.run(state, "select", { selector, exclude: "", changed: "" });
@@ -145,6 +147,12 @@ export default function test(t: VizTestKit) {
   t.equal(t.run(s0, "build", { selector: "", changed: "", breaks: "stg_rides", how: "warn", defer: false }).result, "7 passed, 0 failed, 0 skipped", "a warning stops nothing");
   t.equal(t.run(s0, "build", { selector: "state:modified+", changed: "fct_rides", breaks: "none", how: "test", defer: false }).result, "0 passed, 1 failed, 2 skipped", "no defer: fct_rides cannot find its parents in an empty dev schema");
   t.equal(t.run(s0, "build", { selector: "state:modified+", changed: "fct_rides", breaks: "none", how: "test", defer: true }).result, "3 passed, 0 failed, 0 skipped", "defer reads the parents from prod");
+  t.equal(t.run(s0, "select", { selector: "source:raw.rides+", exclude: "", changed: "" }).result, "5 nodes selected", "a source and everything downstream");
+  t.check(/source:raw\.rides/.test(t.run(s0, "select", { selector: "raw_rides+", exclude: "", changed: "" }, true).error ?? ""), "a bare source name is refused, as in dbt, and the message shows the right form");
+  // two parents skipped at once: the note names both, with one "not"
+  const diamond = t.init("raw_logs>stg_logs>errors, stg_logs>latency, errors>health, latency>health");
+  const notes = t.run(diamond, "build", { selector: "", changed: "", breaks: "stg_logs", how: "test", defer: false }).frames.map((f) => f.note);
+  t.check(notes.some((n) => n.includes("**errors** and **latency** did not finish cleanly")), "a skip names every parent that did not finish");
   const bad = t.sim.input.parse("a_b>c_d, c_d>a_b");
   t.check(!bad.ok, "a loop is refused");
   t.check(!t.sim.input.parse("stg_a>raw_b").ok, "nothing feeds a source");
@@ -160,7 +168,7 @@ export default function test(t: VizTestKit) {
       if ((m = /^@(\w+)$/.exec(selector))) {
         const D = down(d, names, m[1], Infinity);
         want = names.filter((n) => D.some((qq) => d[n][qq] < Infinity));
-      } else if ((m = /^(\w+)\+,\+(\w+)$/.exec(selector))) want = names.filter((n) => d[m![1]][n] < Infinity && d[n][m![2]] < Infinity);
+      } else if ((m = /^([\w:.]+)\+,\+(\w+)$/.exec(selector))) want = names.filter((n) => d[m![1].replace("source:raw.", "raw_")][n] < Infinity && d[n][m![2]] < Infinity);
       else {
         m = /^(?:(\d*)\+)?(\w+?)(?:\+(\d*))?$/.exec(selector)!;
         const lo = selector.startsWith("+") || /^\d+\+/.test(selector) ? (m[1] ? Number(m[1]) : Infinity) : 0;

@@ -2,7 +2,19 @@ import type { ConceptLesson } from "../../learn/types.ts";
 
 const sql = (code: string) => "~~~sql\n" + code.trim() + "\n~~~";
 const yaml = (code: string) => "~~~yaml\n" + code.trim() + "\n~~~";
+const txt = (code: string) => "~~~text\n" + code.trim() + "\n~~~";
 const sh = (code: string) => "~~~shell\n" + code.trim() + "\n~~~";
+
+/** The refs of the bike-share project of lesson 2, the default project of the dbt-build simulator. */
+const BIKE_REFS = `
+stg_rides    source raw.rides
+stg_docks    source raw.docks
+stg_users    source raw.users
+fct_rides    ref stg_rides, ref stg_docks
+daily_rides  ref fct_rides
+dim_users    ref stg_users
+user_stats   ref fct_rides, ref dim_users
+`;
 
 const APPT_YAML = [
   "models:",
@@ -118,10 +130,13 @@ unit_tests:
       {
         kind: "question",
         title: "A failure holds back the rest",
-        body: "In the bike project (below), `stg_rides` is the first model and everything else depends on it directly or indirectly, except the user branch. A `unique` test on `stg_rides` fails with severity error during `dbt build`. How many models are skipped?",
+        body:
+          "The refs of a bike-share project:\n\n" +
+          txt(BIKE_REFS) +
+          "\nA `unique` test on `stg_rides` fails with severity `error` during `dbt build`. How many models are skipped?",
         widget: { type: "viz-lab", props: { sim: "dbt-build", allow: ["build"], task: "Press **Build**: a test on `stg_rides` fails by default. Then try **A test fails (warn)**." }, live: true, after: true },
         question: { type: "number", answer: 3, hint: "Follow the arrows out of stg_rides. Models on other branches carry on." },
-        explanation: "`fct_rides`, `daily_rides` and `user_stats` are skipped: each is stg_rides's descendant. The user branch (`stg_users`, `dim_users`) and `stg_docks` build normally. With severity `warn`, nothing would be skipped.",
+        explanation: "`fct_rides`, `daily_rides` and `user_stats` are skipped: each depends on `stg_rides`, directly or through another model. The user branch (`stg_users`, `dim_users`) and `stg_docks` build normally. With severity `warn`, nothing would be skipped.",
       },
       {
         kind: "question",
@@ -262,7 +277,7 @@ select {{ minutes_to_hours('duration_min') }} as hours
           feedback: { 0: "The warehouse only understands SQL. It never sees a `{% for %}`.", 2: "Jinja has nothing to do with the result rows. It produces the query text.", 3: "Rendering happens in dbt at compile time, once per run." },
           hint: "What would the warehouse say if it received `{% for c in channels %}`?",
         },
-        explanation: "Rendering is a text step on dbt's side. That is also why Jinja cannot look at your data on its own: when it runs, no query has run yet.",
+        explanation: "Rendering is a text step on dbt's side. That is also why a loop like this one cannot see your rows: it writes the query before the query runs. (A macro can first ask the warehouse something with `run_query`.)",
       },
       {
         kind: "question",
@@ -282,7 +297,7 @@ select {{ minutes_to_hours('duration_min') }} as hours
           feedback: {
             0: "A `--` comment is SQL. Jinja still runs inside it, so the ref is resolved and the dependency is recorded.",
             2: "Also a SQL comment: Jinja still renders the ref inside it.",
-            3: "`//` is not a comment in SQL or in Jinja: it is sent as it is and fails.",
+            3: "`//` means nothing to Jinja, so the ref is still rendered. In most warehouses it is not a SQL comment either, and the query fails.",
           },
           hint: "Only one of them is a Jinja comment, removed before anything else happens.",
         },
@@ -486,7 +501,7 @@ where dbt_valid_from <= '2026-03-02'
         points: [
           "A **snapshot** keeps one row per version of a changing source row, with `dbt_valid_from` and `dbt_valid_to` (NULL, or your chosen date, for the current one).",
           "Configure it in YAML: `unique_key`, `strategy` (`timestamp` with `updated_at`, or `check` with `check_cols`) and `hard_deletes`.",
-          "It only sees the source when `dbt snapshot` runs: two changes between runs leave one row.",
+          "It only sees the source when `dbt snapshot` runs: two changes between runs leave one new row.",
           "An as-of query uses `valid_from <= d` and `d < valid_to` (or NULL). **Seeds** are small CSVs for stable lookups; **docs** come from `description:` fields.",
         ],
       },
@@ -497,7 +512,7 @@ where dbt_valid_from <= '2026-03-02'
   {
     id: "fnd-de-dbt-8-shipping",
     title: "Shipping dbt: environments, CI and slim builds",
-    summary: "Dev, CI and prod schemas, state:modified with defer for fast pull-request checks, and what changes with the Fusion engine.",
+    summary: "Dev, CI and prod schemas, state:modified with defer for fast pull-request checks, and what changes from dbt v1 to v2.",
     minutes: 19,
     xp: 120,
     level: "Professional",
@@ -507,7 +522,7 @@ where dbt_valid_from <= '2026-03-02'
         title: "Test on a pull request without rebuilding the world",
         body:
           "A newsroom's analytics project has hundreds of models. When Maya opens a pull request that changes one of them, checking it by rebuilding everything would take hours and cost money. dbt solves this with **environments** and **state**.\n\n" +
-          "**Environments.** The same code runs against different **targets**: `dev` (a developer's laptop, with a personal schema such as `dbt_maya`), `ci` (one temporary schema per pull request) and `prod`. In dbt Core the targets live in `profiles.yml`. A model's schema is the target schema, plus a custom schema if you set one: by default `dbt_maya` and `+schema: marketing` give `dbt_maya_marketing`. A common custom rule uses the custom schema alone in production and the personal schema everywhere else.\n\n" +
+          "**Environments.** The same code runs against different **targets**: `dev` (a developer's laptop, with a personal schema such as `dbt_maya`), `ci` (one temporary schema per pull request) and `prod`. On the command line the targets live in `profiles.yml`. A model's schema is the target schema, plus a custom schema if you set one: by default `dbt_maya` and `+schema: marketing` give `dbt_maya_marketing`. A common custom rule uses the custom schema alone in production and the personal schema everywhere else.\n\n" +
           "**State.** Every run writes `manifest.json`, a description of the whole project. Keep production's manifest, and later runs can compare themselves with it:\n\n" +
           sh(`
 dbt build --select "state:modified+" --defer --state prod-artifacts
@@ -519,7 +534,9 @@ dbt build --select "state:modified+" --defer --state prod-artifacts
         kind: "question",
         title: "Which models does CI read from prod?",
         body:
-          "In the bike project, a pull request edits only `fct_rides`. CI runs `dbt build --select state:modified+ --defer --state prod-artifacts` into an empty schema. How many different **models** does it read from production?\n\nPredict first, then try it: type `fct_rides` under **Changed models**, use the selector `state:modified+`, tick **Defer to prod** and press **Build**.",
+          "The bike-share project again:\n\n" +
+          txt(BIKE_REFS) +
+          "\nA pull request edits only `fct_rides`. CI runs `dbt build --select state:modified+ --defer --state prod-artifacts` into an empty schema. How many different **models** does it read from production?\n\nPredict first. Then try it in the simulator that appears: type `fct_rides` under **Changed models**, use the selector `state:modified+`, tick **Defer to prod** and press **Build**.",
         widget: { type: "viz-lab", props: { sim: "dbt-build", allow: ["build"], task: "Changed models: `fct_rides`. Selector: `state:modified+`. Pick **nothing** under *Something breaks in*, then compare with and without **Defer to prod**." }, live: true, after: true },
         question: { type: "number", answer: 3, hint: "Selected: fct_rides and its descendants. Count the parent models of those that are not selected. Sources do not count." },
         explanation: "Selected: `fct_rides`, `daily_rides` and `user_stats`. Their unselected parent models are `stg_rides` and `stg_docks` (for fct_rides) and `dim_users` (for user_stats): 3. Without `--defer`, `fct_rides` would look for them in the empty CI schema and fail, and its children would be skipped.",
@@ -584,16 +601,16 @@ dbt build --select "state:modified+" --defer --state prod-artifacts
       },
       {
         kind: "question",
-        title: "dbt Core and the Fusion engine",
-        body: "dbt now comes in two engines: **dbt Core** (v1, written in Python) and the **Fusion engine** (v2, written in Rust). Which statement is true?",
+        title: "dbt v1 and dbt v2",
+        body: "Two major versions of dbt are in use: **v1** (written in Python, long known as dbt Core) and **v2** (written in Rust, first announced as the Fusion engine). Today `pip install dbt` gives you v2. Which statement is true?",
         question: {
           type: "choice",
-          options: ["Fusion can check SQL before it runs, and is stricter about YAML keys", "Fusion needs every model rewritten in Rust", "`state:modified` and `--defer` only work in dbt Core", "Core parses SQL itself, so it checks column types without a warehouse"],
+          options: ["v2 can check SQL before it runs, and is stricter about YAML keys", "v2 needs every model rewritten in Rust", "`state:modified` and `--defer` only work in v1", "v1 parses SQL itself, so it checks column types without a warehouse"],
           answer: 0,
-          feedback: { 1: "Models stay SQL, Jinja and YAML. Only the program that runs them changed.", 2: "Both write a compatible manifest, so state and defer work across the two.", 3: "That is Fusion's static analysis. Core renders the SQL as text and lets the warehouse find the errors." },
-          hint: "One of the two engines understands SQL itself instead of only filling in templates.",
+          feedback: { 1: "Models stay SQL, Jinja and YAML. Only the program that runs them changed.", 2: "Both write a compatible manifest, so state and defer work across the two.", 3: "That is v2's static analysis. v1 renders the SQL as text and lets the warehouse find the errors." },
+          hint: "One of the two versions understands SQL itself instead of only filling in templates.",
         },
-        explanation: "Fusion (dbt v2) is a single Rust program, with no Python needed. It understands SQL ahead of time (static analysis), reports misspelled configs and missing macros at parse time, and drops features that v1 had deprecated. dbt Core v1 is still supported. Check the current docs for which adapters and features each one has.",
+        explanation: "dbt v2 is a single Rust program, with no Python needed. It understands SQL ahead of time (static analysis), reports misspelled configs and missing macros at parse time, and drops features that v1 had deprecated. v1 is still supported, and v2 does not have every adapter yet. Check the current docs before you choose. Older articles say *dbt Core* and *Fusion* for v1 and v2.",
       },
       {
         kind: "question",
@@ -651,7 +668,7 @@ dbt build --select "state:modified+" --defer --state prod-artifacts
           "`state:modified` compares the project with a saved `manifest.json`: new nodes plus changed ones (tags and meta do not count). A `+` adds descendants.",
           "`--defer --state <dir>` reads unselected parents from the other environment, so a PR build only builds what it changed.",
           "Use state selection for CI and merge jobs, not for scheduled production builds. It sees code changes, not data changes.",
-          "dbt Core (v1, Python) and the Fusion engine (v2, Rust) read the same kind of project. Fusion adds static analysis and is stricter, and the two share a compatible manifest.",
+          "dbt v1 (Python, long known as dbt Core) and dbt v2 (Rust, first announced as Fusion) read the same kind of project. v2 adds static analysis and is stricter, and the two share a compatible manifest.",
         ],
       },
     ],

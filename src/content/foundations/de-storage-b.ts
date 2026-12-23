@@ -152,7 +152,7 @@ files
         setup: `CREATE TABLE files (day TEXT, path TEXT, mb INTEGER);
 INSERT INTO files VALUES
  ('2026-03-01', 'a1', 2), ('2026-03-01', 'a2', 3), ('2026-03-01', 'a3', 1), ('2026-03-01', 'a4', 400),
- ('2026-03-02', 'b1', 480), ('2026-03-02', 'b2', 510), ('2026-03-02', 'b3', 32), ('2026-03-02', 'b4', 9),
+ ('2026-03-02', 'b1', 480), ('2026-03-02', 'b2', 12), ('2026-03-02', 'b3', 32), ('2026-03-02', 'b4', 9),
  ('2026-03-03', 'c1', 4), ('2026-03-03', 'c2', 4), ('2026-03-03', 'c3', 5), ('2026-03-03', 'c4', 6), ('2026-03-03', 'c5', 31),
  ('2026-03-04', 'd1', 7), ('2026-03-04', 'd2', 8);`,
         starter: `SELECT day, COUNT(*) AS files
@@ -169,7 +169,7 @@ HAVING COUNT(*) >= 3
 ORDER BY small_files DESC;
 `,
         tests: [
-          { id: "t1", description: "only days with 3 or more small files", assertionCode: `assertEqual(rows.map((r) => r.day).sort(), ["2026-03-01", "2026-03-03"], "Expected 2026-03-01 and 2026-03-03. March 2 has four files, but only one of them is under 32 MB");\nassert(rows.every((r) => "small_files" in r), "Name the count small_files");` },
+          { id: "t1", description: "only days with 3 or more small files", assertionCode: `assertEqual(rows.map((r) => r.day).sort(), ["2026-03-01", "2026-03-03"], "Expected 2026-03-01 and 2026-03-03. March 2 has four files, but only two of them are under 32 MB: its 32 MB file does not count");\nassert(rows.every((r) => "small_files" in r), "Name the count small_files");` },
           { id: "t2", description: "counts and adds only the small files", assertionCode: `const one = rows.find((r) => r.day === "2026-03-01") ?? {};\nassertEqual([one.small_files, one.small_mb], [3, 6], "2026-03-01 has 3 small files with 6 MB together. Its 400 MB file is not small");` },
           { id: "t3", description: "the worst day first", assertionCode: `assertEqual(rows.map((r) => [r.day, r.small_files, r.small_mb]), [["2026-03-03", 5, 50], ["2026-03-01", 3, 6]], "Expected 2026-03-03 (5 files, 50 MB), then 2026-03-01 (3 files, 6 MB)");` },
         ],
