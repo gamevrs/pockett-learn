@@ -8,7 +8,7 @@ import { Caption } from "@/learn/widgets/dsa/ui";
 import { FrameAside, FrameCanvas } from "@/learn/widgets/iv/FrameView";
 import { resolveFrames, type ResolvedFrame } from "@/learn/widgets/iv/model";
 import type { VizLabState } from "@/lib/viz/goals";
-import { codeKey, initFromText, runOp } from "@/lib/viz/run";
+import { codeKey, fieldValue, initFromText, runOp } from "@/lib/viz/run";
 import { createRng, freshSeed } from "@/lib/viz/rng";
 import type { AnySim, VizOp, VizParams } from "@/lib/viz/types";
 import { InputEditor } from "./InputEditor";
@@ -195,7 +195,9 @@ export function VizPlayer({
 
   const runIt = (op: VizOp<unknown>) => {
     const from = sim.kind === "structure" ? state : base;
-    const out = runOp(sim, from, op.id, fields[op.id] ?? {});
+    const entered = fields[op.id] ?? {};
+    const given = Object.fromEntries((op.params ?? []).filter((p) => entered[p.id] !== undefined).map((p) => [p.id, fieldValue(p, from, entered[p.id])]));
+    const out = runOp(sim, from, op.id, given);
     if (out.error) {
       setOpError({ op: op.id, message: out.error });
       return;
