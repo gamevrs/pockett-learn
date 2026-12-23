@@ -9,6 +9,17 @@ const loan = (n: number, member: string, due: string, back: string | null) => ({
 const LOANS = [loan(1, "ana", "03-01", "03-02"), loan(2, "bo", "03-05", null), loan(3, "cy", "03-12", null), loan(4, "dee", "03-08", "03-07"), loan(5, "ed", "03-20", null)];
 const LOAN_COLS = ["loan_id", "member", "due_on", "returned_on"];
 
+/** The refs of the bike-share project, the default project of the dbt-build simulator. */
+const BIKE_REFS = `
+stg_rides    source raw.rides
+stg_docks    source raw.docks
+stg_users    source raw.users
+fct_rides    ref stg_rides, ref stg_docks
+daily_rides  ref fct_rides
+dim_users    ref stg_users
+user_stats   ref fct_rides, ref dim_users
+`;
+
 export const deDbtLessonsA: ConceptLesson[] = [
   // ─────────────────────────────── 1. What dbt does ───────────────────────────────
   {
@@ -34,7 +45,7 @@ loans_project/
     overdue_loans.sql      one SELECT = one model
     schema.yml             descriptions and tests
 `) +
-          "\n`dbt build` runs the models and their tests together. There are two programs called dbt today, dbt Core (written in Python, version 1) and the Fusion engine (written in Rust, version 2). They read the same kind of project. The last lesson of this module compares them.",
+          "\n`dbt build` runs the models and their tests together. dbt has two major versions in use today: v1 (written in Python, long known as dbt Core) and v2 (written in Rust, first announced as the Fusion engine). They read the same kind of project. The last lesson of this module compares them.",
       },
       {
         kind: "question",
@@ -115,10 +126,10 @@ loans_project/
         body: "Put the steps of `dbt build` in the order they happen.",
         question: {
           type: "order",
-          items: ["Read the project files and find every ref", "Work out which model must be built before which", "Wrap each SELECT in create view or create table", "Run the models, parents first", "Run the tests declared in the YAML files"],
+          items: ["Read the project files and find every ref", "Work out which model must be built before which", "Wrap a model's SELECT in create view or create table", "Send that statement to the warehouse", "Run that model's tests, before its children start"],
           hint: "dbt cannot run a model before it knows what the model depends on.",
         },
-        explanation: "dbt first learns the dependencies, because the run order comes from them. Only then does it generate the `create` statements and send them, parents first, followed by each model's tests.",
+        explanation: "dbt first learns the dependencies, because the run order comes from them. Only then does it go through the models, parents first. For each one it generates the `create` statement, sends it, and runs that model's tests before any child is built.",
       },
       {
         kind: "question",
@@ -253,15 +264,7 @@ sources:
         title: "What can only start after fct_rides?",
         body:
           "The project's refs:\n\n" +
-          txt(`
-stg_rides    source raw.rides
-stg_docks    source raw.docks
-stg_users    source raw.users
-fct_rides    ref stg_rides, ref stg_docks
-daily_rides  ref fct_rides
-dim_users    ref stg_users
-user_stats   ref fct_rides, ref dim_users
-`) +
+          txt(BIKE_REFS) +
           "\nWhich models have to wait until `fct_rides` has finished? Pick all of them, then watch the build.",
         widget: { type: "viz-lab", props: { sim: "dbt-build", allow: ["build"], task: "Press **Build** and follow the order. Sources are the `raw_` boxes: dbt reads them, it does not build them." }, live: true, after: true },
         question: {
@@ -276,7 +279,10 @@ user_stats   ref fct_rides, ref dim_users
       {
         kind: "question",
         title: "Select with a plus",
-        body: "`dbt build --select +fct_rides` builds a model **and everything upstream of it** (a `+` after the name would add everything downstream). In the project above, how many **models** does it build? Sources are not built.",
+        body:
+          "`dbt build --select +fct_rides` builds a model **and everything upstream of it** (a `+` after the name would add everything downstream). The same project:\n\n" +
+          txt(BIKE_REFS) +
+          "\nHow many **models** does the command build? Sources are not built.",
         widget: { type: "viz-lab", props: { sim: "dbt-build", allow: ["select"], task: "Type `+fct_rides` as the selector, press **Select**, and count." }, live: true, after: true },
         question: { type: "number", answer: 3, hint: "List the nodes upstream of fct_rides, then leave out the ones that start with raw_." },
         explanation: "`+fct_rides` picks `fct_rides`, `stg_rides`, `stg_docks` and the two sources behind them: 5 nodes, of which 3 are models. The sources already exist in the warehouse.",
@@ -304,7 +310,7 @@ join {{ ___('raw', 'docks') }} d
         body: "A colleague proposes replacing every `ref('stg_rides')` with `analytics.stg_rides`: \"it is shorter, and it works\". What goes wrong?",
         question: {
           type: "choice",
-          options: ["It runs slower, because the warehouse cannot cache plain names", "dbt refuses plain table names and the project fails to parse", "Dev runs read and overwrite production, and dbt loses the build order", "The model can no longer be tested with data tests"],
+          options: ["It runs slower, because the warehouse cannot cache plain names", "dbt refuses plain table names and the project fails to parse", "Dev runs read production tables, and dbt loses the build order", "The model can no longer be tested with data tests"],
           answer: 2,
           feedback: { 0: "Speed is not the issue: the SQL is the same.", 1: "dbt accepts it, which is the trap. It just cannot see what you meant.", 3: "Tests still work. What breaks is the environment switch and the run order." },
           hint: "Think about the two jobs of ref: the name per environment, and the arrow in the DAG.",
@@ -405,7 +411,7 @@ models:
                   badges: { k4: "new" },
                 },
                 note: "A third Dune ticket is sold. dbt has not run again.",
-                pick: { prompt: "Someone now reads both relations. Which row shows an out-of-date count? Tap it.", answer: "t1" },
+                pick: { prompt: "Someone now reads both. Which row will **still** show the old count? Tap it.", answer: "t1" },
               },
               {
                 tables: {
@@ -424,15 +430,15 @@ models:
       {
         kind: "question",
         title: "Pick the materialization",
-        body: "`stg_tickets` only renames three columns. It is used by exactly one other model, and nobody queries it directly. Which materialization fits best?",
+        body: "`stg_tickets` only renames three columns. It is used by exactly one other model, nobody queries it directly, and the team wants **no extra object** in the warehouse for it. Which materialization fits?",
         question: {
           type: "choice",
           options: ["ephemeral", "table", "incremental", "view"],
           answer: 0,
-          feedback: { 1: "A table works, but you would store a copy of the data just to rename columns.", 2: "Incremental is for big models that take too long to rebuild. A rename is not that.", 3: "A view is fine, and also a common choice. But a throwaway rename used once needs no object at all: ephemeral skips it." },
+          feedback: { 1: "A table works, but you would store a copy of the data just to rename columns.", 2: "Incremental is for big models that take too long to rebuild. A rename is not that.", 3: "A view is a common choice for a rename, but it is an object in the warehouse, and the team wants none." },
           hint: "Which one leaves nothing in the warehouse?",
         },
-        explanation: "Ephemeral fits light, early steps used by one or two models and never queried directly: the SELECT is pasted into the model that uses it. (A plain view would also be reasonable, as the cost is small.)",
+        explanation: "Ephemeral fits light, early steps used by one or two models and never queried directly: the SELECT is pasted into the model that uses it. (Without the wish for no extra object, a plain view would be just as reasonable.)",
       },
       {
         kind: "question",
@@ -442,7 +448,7 @@ models:
           type: "choice",
           options: ["Add `unique` tests on every model", "Make `film_stats` a table, so it is computed once per build", "Make every view ephemeral, so nothing is stored", "Run `dbt run` every second"],
           answer: 1,
-          feedback: { 0: "Tests check data. They do not speed up a query.", 2: "Ephemeral would paste all three queries into each reader: the dashboard would pay even more.", 3: "That would rerun everything constantly, and the readers would still wait on the views between runs." },
+          feedback: { 0: "Tests check data. They do not speed up a query.", 2: "An ephemeral model is not in the warehouse at all, so the dashboard would have nothing to read. The work would not shrink either.", 3: "That would rerun everything constantly, and the readers would still wait on the views between runs." },
           hint: "Where does the work happen each time a dashboard refreshes?",
         },
         explanation: "A stack of views re-runs every layer for each reader. Storing the result at the top (a table, or incremental when the build gets slow) moves that work to the scheduled build.",
@@ -535,7 +541,7 @@ from {{ ref('stg_readings') }}
 group by day
 `) +
           "\n- `{{ this }}` is the model's own table.\n- `is_incremental()` is true when **all three** hold: the table already exists, you did **not** pass `--full-refresh`, and the model is configured `incremental`. The first run is therefore a full build; later runs apply the `where`.\n- The SQL must be valid both ways. `--full-refresh` drops the table and rebuilds everything.\n\n" +
-          "The filter uses `>=`, not `>`. The latest day may be only partly loaded when the last run happened, and its late readings must be counted. Re-selecting that day means it comes out **twice** unless the model knows which rows to replace. That is the job of `unique_key`: rows whose key already exists are updated instead of added. Without a key, most adapters simply append.\n\n" +
+          "The filter uses `>=`, not `>`. The latest day may have been only partly loaded when the last run happened, and its late readings must be counted. Re-selecting that day means it comes out **twice** unless the model knows which rows to replace. That is the job of `unique_key`: rows whose key already exists are updated instead of added. Without a key, most adapters simply append.\n\n" +
           "The **incremental strategy** decides how the rows are written: `append` (just insert), `merge` (update matching keys, insert the rest), `delete+insert` (delete matching keys, then insert), `insert_overwrite` (replace whole partitions) and `microbatch` (time slices). Which of them exist depends on the adapter. Check the support table in dbt's docs for yours.",
       },
       {
@@ -593,7 +599,7 @@ group by day
           },
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer the pick.", hint: "The merge matches on `day`. Which stored row has the day that run 2 recomputes?" },
-        explanation: "Merge matches on the key: the new row for 03-02 replaces the old partial one. That only works because the filter re-reads the whole last day (`>=`) and the key says which row it replaces.",
+        explanation: "Merge matches on the key: the new row for 03-02 replaces the old partial one. That only works because the filter re-reads the whole last day (`>=`) and the key says which row it replaces. A reading that arrives for an even older day, say 03-01, would still be missed. Teams that expect those re-read the last few days, or run a full refresh now and then.",
       },
       {
         kind: "question",
@@ -648,7 +654,7 @@ group by day`,
         body: "A newer strategy, `microbatch`, splits a run into time batches (hour, day, month or year). You set `event_time`, `begin` and `batch_size`. Do you still write `is_incremental()` in a microbatch model?",
         question: {
           type: "choice",
-          options: ["Yes, or the whole table is rebuilt every run", "No: dbt narrows each ref to the batch by itself", "Yes, but only in the first batch", "No, microbatch models cannot read other models"],
+          options: ["Yes, or the whole table is rebuilt every run", "No: dbt filters inputs with an `event_time` by itself", "Yes, but only in the first batch", "No, microbatch models cannot read other models"],
           answer: 1,
           feedback: { 0: "That is the old way. Microbatch removes that boilerplate.", 2: "There is no first-batch special case in the model file.", 3: "They can. Upstream models with an `event_time` are filtered automatically; others are read in full for each batch." },
           hint: "You write the query as if for one batch. Who decides which batch?",

@@ -124,7 +124,10 @@ export interface Item {
 }
 export type Selection = { ok: true; items: Item[]; picked: Set<string> } | { ok: false; error: string };
 
-const PART = /^(@)?((\d*)\+)?([a-z][a-z0-9_:]*?)(\+(\d*))?$/;
+/** How a source is written in a selector: raw_rides is table rides of source raw. A bare name only finds models. */
+export const sourceSelector = (id: string) => `source:raw.${id.slice(4)}`;
+
+const PART = /^(@)?((\d*)\+)?([a-z][a-z0-9_:.]*?)(\+(\d*))?$/;
 
 function evalPart(g: VizGraph, text: string, changed: ReadonlySet<string>): Parsed<Part> {
   const m = PART.exec(text);
@@ -139,8 +142,10 @@ function evalPart(g: VizGraph, text: string, changed: ReadonlySet<string>): Pars
     base = ids(g).filter((id) => changed.has(id));
     what = "the models you changed";
   } else {
-    if (!ids(g).includes(name)) return fail(`“${name}” is not a node in this project.`);
-    base = [name];
+    const source = ids(g).find((id) => isSource(id) && sourceSelector(id) === name);
+    if (!source && !ids(g).includes(name)) return fail(`“${name}” is not a node in this project.`);
+    if (!source && isSource(name)) return fail(`${name} is a source, and a plain name only finds models. dbt selects it as ${sourceSelector(name)}.`);
+    base = [source ?? name];
     what = name;
   }
   let out = new Set(base);
@@ -164,9 +169,10 @@ function evalPart(g: VizGraph, text: string, changed: ReadonlySet<string>): Pars
   return ok({ text, ids: ids(g).filter((id) => out.has(id)), says });
 }
 
-/** Space means union, a comma means intersection: `a+ b+` is both families, `a+,+b` only the nodes in both. */
+/** Space means union, a comma means intersection: `a+ b+` is both families, `a+,+b` only the nodes in both. Empty means every node. */
 export function select(g: VizGraph, selector: string, changed: ReadonlySet<string> = new Set()): Selection {
   const words = selector.split(/\s+/).filter(Boolean);
+  if (!words.length) return { ok: true, items: [], picked: new Set(ids(g)) };
   const items: Item[] = [];
   const picked = new Set<string>();
   for (const w of words) {
@@ -225,7 +231,10 @@ export function unselectedParents(g: VizGraph, selected: ReadonlySet<string>, id
   return parentsOf(g, id).filter((p) => !isSource(p) && !selected.has(p));
 }
 
-/** The outcome of every model in the order, by the rules of `dbt build` (the dev schema starts empty). */
+/**
+ * The outcome of every model in the order, by the rules of `dbt build` (the dev schema starts empty). Only direct parents
+ * count, as in dbt v2 (checked with 2.0.20). dbt v1 also skips a model when a selected ancestor failed behind an unselected one.
+ */
 export function outcomes(g: VizGraph, selected: ReadonlySet<string>, breaks: string, how: How, defer: boolean): Record<string, Outcome> {
   const out: Record<string, Outcome> = {};
   for (const id of buildOrder(g, selected)) {

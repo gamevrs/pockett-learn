@@ -331,7 +331,7 @@ export default defineSim<TableState, number[]>({
           kind: "number",
           prompt: d === 1 ? `Someone runs a normal query on this table. How many rows does it see?` : `Someone reads this table as of **${x.id}**. How many rows do they see?`,
           answer: total(s, x.files),
-          explanation: `${x.id} lists ${list(x.files)}: ${x.files.map((f) => rowsOf(s, f)).join(" + ")} = ${total(s, x.files)} rows. Every other file in storage belongs to another snapshot${d > 1 ? ", or to none" : ""}, and is not read.`,
+          explanation: `${x.id} lists ${list(x.files)}: ${x.files.length > 1 ? `${x.files.map((f) => rowsOf(s, f)).join(" + ")} = ` : ""}${plural(total(s, x.files), "row")}. Every other file in storage belongs to another snapshot${d > 1 ? ", or to none" : ""}, and is not read.`,
           frame: { lanes: picture(s), note: `${s.files.length} files in storage, ${s.snapshots.length} snapshots.` },
           data: { ...dataOf(s), ask: x.id },
         };
