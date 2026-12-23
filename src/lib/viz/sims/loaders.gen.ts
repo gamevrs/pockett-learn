@@ -20,6 +20,7 @@ export const SIM_LOADERS: Record<string, () => Promise<{ default: AnySim }>> = {
   "convex-hull": () => import("./geometry-math/convex-hull.ts"),
   "counting-sort": () => import("./sorting/counting-sort.ts"),
   "cycle-finding": () => import("./geometry-math/cycle-finding.ts"),
+  "dag-scheduler": () => import("./data-systems/dag-scheduler.ts"),
   "dbt-build": () => import("./data-systems/dbt-build.ts"),
   "deque": () => import("./lists/deque.ts"),
   "dfs": () => import("./graphs/dfs.ts"),
