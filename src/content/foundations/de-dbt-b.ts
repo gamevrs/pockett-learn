@@ -78,16 +78,16 @@ export const deDbtLessonsB: ConceptLesson[] = [
           "- **Generic** tests you declare in YAML. Four ship with dbt: `unique`, `not_null`, `accepted_values` and `relationships` (a foreign key points at a real row).\n- **Singular** tests: one `.sql` file in `tests/` holding a SELECT that returns failing rows.\n\n" +
           yaml(`
 models:
-  - name: appointments
-    columns:
-      - name: status
-        data_tests:
-          - accepted_values:
-              arguments:
-                values: [new, done]
-              config:
-                severity: warn
-                where: "created_on > '2026-01-01'"
+- name: appointments
+  columns:
+  - name: status
+    data_tests:
+    - accepted_values:
+        arguments:
+          values: [new, done]
+        config:
+          severity: warn
+          where: created_on > '2026-01-01'
 `) +
           "\nThe key is `data_tests` (older projects write `tests`; both work, but not in the same place). Inputs of a test go under `arguments` from dbt 1.10.5, and v2 requires it. Options like `severity` (`error` or `warn`) and `where` go under `config`.\n\n" +
           "**Unit tests** (dbt 1.8 and newer) run on **fixed rows you write in the YAML**, before the model is built. They check the SQL logic, such as a CASE expression or a join, with no real data:\n\n" +
@@ -98,7 +98,9 @@ unit_tests:
     given:
       - input: ref('stg_visits')
         rows:
-          - {visit_id: 1, status: cancelled, minutes_late: 40}
+          - visit_id: 1
+            status: cancelled
+            minutes_late: 40
     expect:
       rows:
         - {visit_id: 1, is_late: false}
@@ -164,7 +166,8 @@ unit_tests:
     given:
       - input: ___('stg_visits')
         rows:
-          - {visit_id: 1, minutes_late: 20}
+          - visit_id: 1
+            minutes_late: 20
     ___:
       rows:
         - {visit_id: 1, is_late: true}`,
@@ -227,16 +230,20 @@ where p.patient_id is null
         title: "Text that writes SQL",
         body:
           "A ticketing company wants one column per sales channel: web, app, store. Writing three nearly identical `sum(case when …)` lines is easy; writing thirty, and keeping them in sync, is not. dbt files can use **Jinja**, a templating language that **writes the SQL for you before it is sent**:\n\n" +
-          "| You write | It is | It does |\n|---|---|---|\n| `{{ … }}` | an expression | prints a value or calls a function such as `ref` |\n| `{% … %}` | a statement | `set`, `for`, `if`, `macro`; prints nothing |\n| `{# … #}` | a comment | removed completely |\n\n" +
+          "- `{{ … }}` is an **expression**. It prints a value or calls a function such as `ref`.\n- `{% … %}` is a **statement**: `set`, `for`, `if`, `macro`. It prints nothing.\n- `{# … #}` is a **comment**. It is removed completely.\n\n" +
           "The order matters: dbt renders the Jinja first, which gives plain SQL, and **only then** does the warehouse see anything. The compiled SQL is saved in `target/compiled/`; look there when a model misbehaves.\n\n" +
           "A **macro** is a reusable function written in Jinja, defined in a `.sql` file under `macros/`:\n\n" +
           sql(`
-{% macro minutes_to_hours(col, places=1) %}
+{% macro minutes_to_hours(
+    col, places=1
+) %}
   round({{ col }} / 60.0, {{ places }})
 {% endmacro %}
 
 -- in a model:
-select {{ minutes_to_hours('duration_min') }} as hours
+select {{ minutes_to_hours(
+    'duration_min'
+) }} as hours
 `) +
           "\nTwo traps. String arguments need quotes inside `{{ }}`; without them Jinja looks for a variable and finds nothing. And the SQL comment `--` is **not** a Jinja comment: the Jinja inside it still runs. dbt's own advice is to favour readability over avoiding every repeated line.",
       },
@@ -310,11 +317,15 @@ select {{ minutes_to_hours('duration_min') }} as hours
         question: {
           type: "blanks",
           language: "sql",
-          code: `{% ___ minutes_to_hours(col, places=1) %}
+          code: `{% ___ minutes_to_hours(
+    col, places=1
+) %}
   round({{ col }} / 60.0, {{ places }})
 {% ___ %}
 
-select {{ ___('duration_min') }} as hours
+select {{ ___(
+    'duration_min'
+) }} as hours
 from {{ ref('stg_calls') }}`,
           answers: [["macro"], ["endmacro"], ["minutes_to_hours"]],
           options: ["macro", "endmacro", "minutes_to_hours", "set", "endfor", "ref"],
@@ -525,7 +536,10 @@ where dbt_valid_from <= '2026-03-02'
           "**Environments.** The same code runs against different **targets**: `dev` (a developer's laptop, with a personal schema such as `dbt_maya`), `ci` (one temporary schema per pull request) and `prod`. On the command line the targets live in `profiles.yml`. A model's schema is the target schema, plus a custom schema if you set one: by default `dbt_maya` and `+schema: marketing` give `dbt_maya_marketing`. A common custom rule uses the custom schema alone in production and the personal schema everywhere else.\n\n" +
           "**State.** Every run writes `manifest.json`, a description of the whole project. Keep production's manifest, and later runs can compare themselves with it:\n\n" +
           sh(`
-dbt build --select "state:modified+" --defer --state prod-artifacts
+dbt build \\
+  --select "state:modified+" \\
+  --defer \\
+  --state prod-artifacts
 `) +
           "\n- `state:modified` is every **new** node, plus every node whose definition changed (SQL or config, or a macro it uses). Changing only `tags` or `meta` does not count.\n- The `+` adds everything downstream, because a changed model can break its children.\n- `--defer` fixes the missing parents: a model you did **not** select is read from the manifest's environment (production) if it does not exist in your schema. Ephemeral models are never deferred. `--favor-state` prefers the manifest's version even when your schema has one.\n\n" +
           "This is the **slim CI** pattern. Use `state:modified` for pull requests and merges, not for scheduled production runs: it detects code changes, never data changes, and it would build nothing on a quiet day.",
@@ -619,7 +633,10 @@ dbt build --select "state:modified+" --defer --state prod-artifacts
         question: {
           type: "blanks",
           language: "shell",
-          code: `dbt build --select ___ --___ --state prod-artifacts`,
+          code: `dbt build \\
+  --select ___ \\
+  --___ \\
+  --state prod-artifacts`,
           answers: [["state:modified+", "\"state:modified+\""], ["defer"]],
           options: ["state:modified", "state:modified+", "defer", "full-refresh", "exclude", "favor-state"],
           hint: "Select what changed plus what depends on it, and read unselected parents from the other environment.",

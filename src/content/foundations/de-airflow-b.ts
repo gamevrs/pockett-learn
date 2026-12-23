@@ -23,22 +23,39 @@ import pendulum
 from airflow.sdk import dag, task
 
 
-@dag(schedule="@daily", start_date=pendulum.datetime(2026, 1, 1, tz="UTC"), catchup=False)
+@dag(
+    schedule="@daily",
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
+    catchup=False,
+)
 def station_summary():
     @task
     def extract():
-        return "s3://weather-tmp/2026-03-05/readings.csv"
+        return (
+            "s3://weather-tmp/2026-03-05"
+            "/readings.csv"
+        )
 
     @task(multiple_outputs=True)
     def summarise(path: str):
-        return {"rows": 118, "avg_temp": 11.4}
+        return {
+            "rows": 118,
+            "avg_temp": 11.4,
+        }
 
     @task
     def publish(rows, avg_temp):
-        print(f"{rows} readings, average {avg_temp} C")
+        print(
+            f"{rows} readings, "
+            f"average {avg_temp} C"
+        )
 
     stats = summarise(extract())
-    publish(stats["rows"], stats["avg_temp"])
+    publish(
+        stats["rows"], stats["avg_temp"]
+    )
 
 
 station_summary()
@@ -105,15 +122,23 @@ station_summary()
         title: "Pushing and pulling by hand",
         body: "Older operators and classic code use the task context. `get_current_context()` (from `airflow.sdk`) gives access to the running task instance, which can push and pull:\n\n" +
           py(`
-from airflow.sdk import task, get_current_context
+from airflow.sdk import (
+    task,
+    get_current_context,
+)
 
 
 @task
 def publish():
     ti = get_current_context()["ti"]
-    path = ti.xcom_pull(task_ids="extract")           # key defaults to "return_value"
-    rows = ti.xcom_pull(task_ids="summarise", key="rows")
-    ti.xcom_push(key="published_rows", value=rows)
+    # key defaults to "return_value"
+    path = ti.xcom_pull(task_ids="extract")
+    rows = ti.xcom_pull(
+        task_ids="summarise", key="rows"
+    )
+    ti.xcom_push(
+        key="published_rows", value=rows
+    )
 `) +
           "\n\nThree things to know:\n\n- **Always pass `task_ids`.** In Airflow 3, `xcom_pull()` with no `task_ids` pulls only from the **current** task. Airflow 2 code that relied on the old behaviour breaks.\n- **A retry clears the task's XComs.** If a task fails, its XComs are cleared on each retry, so you cannot keep progress between tries (or between pokes of a sensor) in XCom.\n- **Tasks cannot open the Airflow database.** Airflow 3 removed direct database access from task code. Go through XComs, Variables, or the Airflow Python client instead.",
       },
@@ -159,8 +184,13 @@ report(s["___"])`,
         body: "Airflow does not run here, so build the **idea**. Write `XComStore`:\n\n- `push(task_id, value, key=\"return_value\")` saves a value.\n- `pull(task_ids, key=\"return_value\")` gives the value saved by that task with that key, or `None` when there is none.\n- `push_result(task_id, result, multiple_outputs=False)` saves `result` under `return_value`. With `multiple_outputs=True` and a dict, it also saves each item under its own key.\n- `clear_task(task_id)` removes **every** key of that task (what a retry does).\n\n" +
           py(`
 store = XComStore()
-store.push_result("summarise", {"rows": 118}, multiple_outputs=True)
-store.pull("summarise", key="rows")    # 118
+store.push_result(
+    "summarise",
+    {"rows": 118},
+    multiple_outputs=True,
+)
+store.pull("summarise", key="rows")
+# 118
 `),
         language: "python",
         starter: `class XComStore:
@@ -235,13 +265,16 @@ store.pull("summarise", key="rows")    # 118
         title: "Waiting is a task too",
         body: "A price vendor drops `prices.csv` into a folder some time after midnight, never at the same minute. Your DAG should start the moment the file is there. A **sensor** is a task whose whole job is to check a condition again and again until it is true (then it succeeds) or a **timeout** passes (then it fails).\n\n" +
           py(`
-from airflow.providers.standard.sensors.filesystem import FileSensor
+from airflow.providers.standard \\
+    .sensors.filesystem import FileSensor
 
 wait_for_prices = FileSensor(
     task_id="wait_for_prices",
     filepath="/data/inbox/prices.csv",
-    poke_interval=60,        # check every 60 s (the default)
-    timeout=60 * 60 * 3,     # give up after 3 hours
+    # check every 60 s (the default)
+    poke_interval=60,
+    # give up after 3 hours
+    timeout=60 * 60 * 3,
     mode="reschedule",
 )
 `) +
@@ -328,10 +361,19 @@ wait_for_prices = FileSensor(
 import pendulum
 from airflow.sdk import Asset, dag, task
 
-prices = Asset(name="prices_clean", uri="s3://lake/prices/clean.parquet")
+prices = Asset(
+    name="prices_clean",
+    uri="s3://lake/prices/clean.parquet",
+)
 
 
-@dag(schedule="@daily", start_date=pendulum.datetime(2026, 1, 1, tz="UTC"), catchup=False)
+@dag(
+    schedule="@daily",
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
+    catchup=False,
+)
 def make_prices():
     @task(outlets=[prices])
     def clean():
@@ -343,7 +385,12 @@ def make_prices():
 make_prices()
 
 
-@dag(schedule=[prices], start_date=pendulum.datetime(2026, 1, 1, tz="UTC"))
+@dag(
+    schedule=[prices],
+    start_date=pendulum.datetime(
+        2026, 1, 1, tz="UTC"
+    ),
+)
 def build_report():
     @task
     def report():
@@ -368,8 +415,16 @@ build_report()
         title: "When does the consumer run?",
         body: "Write the idea of asset scheduling. `asset_runs(events, needs)` takes the names of updated assets in arrival order (`events`) and the set of assets the DAG needs (`needs`). Return the list of event **indexes** at which a run is created. A run is created when every needed asset has been updated at least once since the last run; then the count starts again. Events for other assets are ignored.\n\n" +
           py(`
-asset_runs(["prices", "prices", "fx"], {"prices", "fx"})   # [2]
-asset_runs(["prices", "fx", "prices", "fx"], {"prices", "fx"})   # [1, 3]
+asset_runs(
+    ["prices", "prices", "fx"],
+    {"prices", "fx"},
+)
+# [2]
+asset_runs(
+    ["prices", "fx", "prices", "fx"],
+    {"prices", "fx"},
+)
+# [1, 3]
 `),
         language: "python",
         starter: `def asset_runs(events, needs):
@@ -424,12 +479,16 @@ asset_runs(["prices", "fx", "prices", "fx"], {"prices", "fx"})   # [1, 3]
       {
         kind: "explain",
         title: "Four limits, one winner",
-        body: "A ready task runs only when **every** limit allows it. These are the main ones, with their default values:\n\n| Limit | Setting | Default |\n| --- | --- | --- |\n| Tasks running at once, per scheduler | `parallelism` in `[core]` | 32 |\n| Tasks running at once in one DAG **run** | `max_active_tasks_per_dag` | 16 |\n| Runs of one DAG at once | `max_active_runs_per_dag` | 16 |\n| Slots in the `default_pool` | `default_pool_task_slot_count` | 128 |\n\nMost installations have one scheduler, so `parallelism` is the limit for everything. With two schedulers it is 64.\n\nA **pool** is a named set of slots that tasks share. A task takes one slot (more with `pool_slots`). Tasks use `default_pool` unless you give them another, which is how you protect a fragile system: a pool `vendor_api` with 3 slots means never more than 3 tasks hit that API together, however many workers you have.\n\n" +
+        body: "A ready task runs only when **every** limit allows it. These are the main ones, with their default values:\n\n- **Tasks running at once, per scheduler.** Setting: `parallelism` in `[core]`. Default: **32**.\n- **Tasks running at once in one DAG run.** Setting: `max_active_tasks_per_dag`. Default: **16**.\n- **Runs of one DAG at once.** Setting: `max_active_runs_per_dag`. Default: **16**.\n- **Slots in the `default_pool`.** Setting: `default_pool_task_slot_count`. Default: **128**.\n\nMost installations have one scheduler, so `parallelism` is the limit for everything. With two schedulers it is 64.\n\nA **pool** is a named set of slots that tasks share. A task takes one slot (more with `pool_slots`). Tasks use `default_pool` unless you give them another, which is how you protect a fragile system: a pool `vendor_api` with 3 slots means never more than 3 tasks hit that API together, however many workers you have.\n\n" +
           py(`
 from airflow.sdk import task
 
 
-@task(pool="vendor_api", pool_slots=1, priority_weight=5)
+@task(
+    pool="vendor_api",
+    pool_slots=1,
+    priority_weight=5,
+)
 def fetch_page(page):
     ...
 `) +
@@ -493,7 +552,8 @@ def fetch_page(page):
         body: "Write `next_tasks(deps, ready, free)`. `deps` maps each task to the tasks it waits for (a task missing from `deps` has none). `ready` lists the tasks that may start, in listing order. `free` is the number of free slots. Return the tasks to start now: the ones with the **most tasks downstream** (directly or not) first, ties in the order of `ready`, at most `free` of them.\n\n" +
           py(`
 deps = {"b": ["a"], "c": ["a"], "d": ["b"]}
-next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
+next_tasks(deps, ["c", "b"], 1)
+# ["b"]: d waits for b
 `),
         language: "python",
         starter: `def next_tasks(deps, ready, free):
@@ -547,7 +607,7 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
         kind: "explain",
         title: "Running the past",
         body: "A tram operator counts passengers per day. Two things send a DAG back in time:\n\n- **Catchup**: the scheduler fills in schedule times it missed (a new DAG, or a paused one). In Airflow 3 it is **off by default**. With `catchup=True` it creates a run for each missed time since the last run, in order, up to `max_active_runs`.\n- **Backfill**: you ask for a historical range on purpose, after fixing a bug or adding a source. In Airflow 3 it is a command:\n\n" +
-          "~~~shell\nairflow backfill create --dag-id tram_daily \\\n    --from-date 2026-03-01 --to-date 2026-03-05 \\\n    --reprocess-behavior failed \\\n    --max-active-runs 3\n~~~\n\n" +
+          "~~~shell\nairflow backfill create \\\n    --dag-id tram_daily \\\n    --from-date 2026-03-01 \\\n    --to-date 2026-03-05 \\\n    --reprocess-behavior failed \\\n    --max-active-runs 3\n~~~\n\n" +
           "The runs follow the DAG's schedule, so a daily DAG gets one run per day in the range. `--run-backwards` does the newest days first. `--max-active-runs` caps how many of the backfill's runs go at once, apart from the DAG's own `max_active_runs`. A dry run lists the dates that would be considered.\n\n**Airflow 2 note:** the command was `airflow dags backfill`. Airflow 3 documents `airflow backfill create` and a backfill form in the UI.",
       },
       {
@@ -631,7 +691,10 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
         title: "A backfill only works on idempotent tasks",
         body: "A backfill runs your tasks again for old dates, so each run must produce the same result whenever it runs and however often (the **idempotent** loads of the data pipelines module). A task that appends the day's rows with `INSERT` doubles them the second time. One that **replaces the day's partition**, or merges by key, does not.\n\nThe day has to come from the run, not from the clock:\n\n" +
           py(`
-from airflow.sdk import task, get_current_context
+from airflow.sdk import (
+    task,
+    get_current_context,
+)
 
 
 @task
@@ -639,7 +702,9 @@ def load_day():
     ctx = get_current_context()
     start = ctx["data_interval_start"]
     end = ctx["data_interval_end"]
-    # delete the rows with start <= ts < end, then insert the day again
+    # delete the rows with
+    # start <= ts < end,
+    # then insert the day again
     ...
 `) +
           "\n\nBecause a backfill creates runs by the DAG's schedule, the timetable matters here. With the Airflow 3 default trigger timetable, `data_interval_start` equals `data_interval_end`, so the code above would delete and load nothing. Use a data interval timetable (lesson 3), or compute \"the day before `logical_date`\" on purpose. A run without a logical date (started by an asset, or by hand without one) has neither key, so `ctx[\"data_interval_start\"]` stops with a `KeyError`: better than loading the wrong day.\n\nAvoid `datetime.now()` and `date.today()` inside tasks: they give today's date in a run meant for March.",
@@ -668,8 +733,10 @@ def load_day():
         question: {
           type: "blanks",
           language: "shell",
-          code: `airflow ___ create --dag-id tram_daily \\
-    --from-date 2026-03-01 --to-date 2026-03-31 \\
+          code: `airflow ___ create \\
+    --dag-id tram_daily \\
+    --from-date 2026-03-01 \\
+    --to-date 2026-03-31 \\
     --reprocess-behavior ___`,
           answers: [["backfill"], ["failed"]],
           options: ["backfill", "dags backfill", "failed", "none", "completed"],
@@ -682,7 +749,12 @@ def load_day():
         title: "Plan a backfill",
         body: "Write `plan_backfill(existing, dates, behavior, backwards=False)`. `existing` maps an ISO date to the state of its latest run (`\"success\"`, `\"failed\"`, `\"running\"` or `\"queued\"`); a date missing from it has no run. `dates` is the range in ascending order. Return the dates the backfill runs, in order (newest first when `backwards` is true):\n\n- a date whose run is `running` or `queued` is never included;\n- `\"none\"`: only dates with no run;\n- `\"failed\"`: dates with no run or a failed run;\n- `\"completed\"`: dates with no run, a failed run or a successful one.\n\n" +
           py(`
-plan_backfill({"03-02": "failed"}, ["03-01", "03-02"], "failed")   # ["03-01", "03-02"]
+plan_backfill(
+    {"03-02": "failed"},
+    ["03-01", "03-02"],
+    "failed",
+)
+# ["03-01", "03-02"]
 `),
         language: "python",
         starter: `def plan_backfill(existing, dates, behavior, backwards=False):
@@ -708,7 +780,21 @@ plan_backfill({"03-02": "failed"}, ["03-01", "03-02"], "failed")   # ["03-01", "
       {
         kind: "explain",
         title: "Reading an Airflow 2 DAG in an Airflow 3 world",
-        body: "When you open a DAG written for Airflow 2, check these first:\n\n| In older code | In Airflow 3 |\n| --- | --- |\n| `from airflow import DAG`, `from airflow.decorators import dag, task` | `from airflow.sdk import DAG, dag, task` |\n| `from airflow.operators.bash import BashOperator` | `airflow.providers.standard.operators.bash` |\n| `schedule_interval=`, `timetable=` | one argument, `schedule=` |\n| a cron string meant \"the day that just ended\" | a cron string is now a **trigger** timetable; use `CronDataIntervalTimetable` for contiguous intervals |\n| `catchup` on unless set | `catchup` off unless set |\n| `execution_date`, `next_ds`, `prev_execution_date`, `yesterday_ds` | not in the task context; use `logical_date` and the data interval |\n| `xcom_pull()` with no `task_ids` | pulls only from the current task: pass `task_ids` |\n| `Dataset`, `DatasetAlias` | `Asset`, `AssetAlias` |\n| SubDAGs, SLAs | removed: task groups and assets, deadline alerts |\n| `airflow dags backfill` | `airflow backfill create` |\n| tasks using the Airflow database or `/api/v1` | no direct database access; REST API is `/api/v2` |\n| `LocalKubernetesExecutor`, `CeleryKubernetesExecutor` | removed: configure multiple executors |\n\nMost of these are small edits. The one that changes **what data a run processes** is the timetable, so check that one with a test run first.",
+        body: "When you open a DAG written for Airflow 2, check these first. The imports:\n\n" +
+          py(`
+# In older code
+from airflow import DAG
+from airflow.decorators import dag, task
+from airflow.operators.bash import (
+    BashOperator,
+)
+
+# In Airflow 3
+from airflow.sdk import DAG, dag, task
+from airflow.providers.standard \\
+    .operators.bash import BashOperator
+`) +
+          "\n\nEverything else, as pairs of old and new:\n\n- `schedule_interval=` and `timetable=` become one argument, `schedule=`.\n- A cron string meant \"the day that just ended\". Now a cron string is a **trigger** timetable; use `CronDataIntervalTimetable` for contiguous intervals.\n- `catchup` was on unless set; now it is off unless set.\n- `execution_date`, `next_ds`, `prev_execution_date` and `yesterday_ds` are not in the task context any more; use `logical_date` and the data interval.\n- `xcom_pull()` with no `task_ids` now pulls only from the current task: pass `task_ids`.\n- `Dataset` and `DatasetAlias` became `Asset` and `AssetAlias`.\n- SubDAGs and SLAs are removed: use task groups and assets, and deadline alerts.\n- `airflow dags backfill` became `airflow backfill create`.\n- Tasks using the Airflow database or `/api/v1` get no direct database access; the REST API is `/api/v2`.\n- `LocalKubernetesExecutor` and `CeleryKubernetesExecutor` are removed: configure multiple executors.\n\nMost of these are small edits. The one that changes **what data a run processes** is the timetable, so check that one with a test run first.",
       },
       {
         kind: "recap",
