@@ -95,6 +95,7 @@ export default function test(t: VizTestKit) {
       // what each button may do
       if (op === "produce") {
         const n = s.sent.length - 1;
+        if (was.leader === null) t.check(!s.sent.includes("waiting"), `${w}: when the producer gives up, older messages have timed out too`);
         const refuse = was.leader === null || (params.acks === "all" && was.isr.length < min);
         t.equal(s.sent[n] === "refused", refuse, `${w}: refused exactly when there is no leader or too few in sync`);
         if (params.acks === "1" && !refuse) t.equal(s.sent[n], "acked", `${w}: acks=1 answers at once`);

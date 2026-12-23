@@ -137,6 +137,10 @@ export default function test(t: VizTestKit) {
   const dead = t.run(read, "crash", { who: "A" });
   t.equal(dead.result, "3 to read again", "crash before the commit");
   t.equal(t.run(dead.state, "poll", { max: 9 }).result, "5 read, 3 again", "the second reader starts at the committed offset");
+  const none = t.run(dead.state, "crash", { who: "B" });
+  t.equal(none.result, "nobody left", "the whole group is gone");
+  const back = t.run(none.state, "join");
+  t.check(back.frames.some((f) => /Partition 0 resumes at committed offset 0, so 3 records will be read again/.test(f.note)), "a consumer that joins after a crash repeats what was not committed");
   const saved = t.run(read, "commit").state;
   t.equal(t.run(saved, "crash", { who: "A" }).result, "nothing read twice", "crash after the commit");
   t.equal(t.run(t.init("oak, bay, hill, pier, elm"), "grow").result, "4 keys of 5 moved", "adding a partition moves most keys");

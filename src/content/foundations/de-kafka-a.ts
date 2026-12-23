@@ -383,7 +383,7 @@ def spread(events, n):
         title: "The van waits a moment",
         body: P(
           "A courier could drive off with every single letter. It is cheaper to wait a few minutes and take a bag. A Kafka producer does the same: it collects records that go to the same partition into a **batch** and sends them together.",
-          "Two settings decide when a batch leaves, whichever comes first:\n\n- `batch.size`: the batch is full. The default is 16,384 bytes.\n- `linger.ms`: the time is up. The default is **5 ms** since Kafka 4.0 (it was 0 before).",
+          "Two settings decide when a batch leaves, whichever comes first:\n\n- `batch.size`: the batch is full. The default is 16,384 bytes in the Java client and 1,000,000 in the Python client `confluent-kafka`.\n- `linger.ms`: the time is up. The default is **5 ms** in both (in Java since Kafka 4.0, before that it was 0).",
           "Bigger batches mean fewer requests and better compression, because a whole batch is compressed at once. `compression.type` is `none` by default, and `zstd` or `lz4` is an easy win for text such as JSON.",
           "When does this matter? When you send thousands of records per second. For ten records a minute, leave it alone.",
         ),
@@ -440,7 +440,7 @@ def spread(events, n):
         body: P(
           "Each partition is stored on several brokers. One of them, the **leader**, takes the writes, and the others copy from it. The setting `acks` says when the producer may count a batch as sent:",
           "| `acks` | It goes on when | A crash can lose |\n| --- | --- | --- |\n| `0` | it has sent the bytes | anything, and you never hear of it |\n| `1` | the leader has stored it | what the leader had not yet passed on |\n| `all` | every copy that is in sync has it | far less: see lesson 6 |",
-          "`all` is the default. If no answer comes, the client tries again by itself, for up to `delivery.timeout.ms` (2 minutes by default). Only then does your program get an error.",
+          "`all` is the default. If no answer comes, the client tries again by itself, for up to `delivery.timeout.ms` (by default 2 minutes in Java, 5 in Python). Only then does your program get an error.",
           "You get that error in a **callback**, not where you called `produce`:",
           py(`
 def on_result(err, msg):
@@ -574,7 +574,7 @@ batches([20, 21, 22, 23, 24], 5, 4)
       {
         kind: "recap",
         points: [
-          "Records for one partition travel in **batches**: sent when full (`batch.size`) or when `linger.ms` is up (5 ms by default since Kafka 4.0).",
+          "Records for one partition travel in **batches**: sent when full (`batch.size`) or when `linger.ms` is up (5 ms by default).",
           "`acks=0` hopes, `acks=1` trusts the leader, `acks=all` waits for every in-sync copy. `all` is the default.",
           "The client retries by itself. Errors arrive in the **callback**.",
           "An **idempotent** producer numbers its batches, so a retry leaves no duplicate. In `confluent-kafka` 2.x you must turn it on.",

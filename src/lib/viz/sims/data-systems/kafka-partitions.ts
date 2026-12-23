@@ -190,7 +190,8 @@ function commit(s: GroupState) {
 
 /** What a change of owner means for one partition. */
 const resumes = (before: GroupState, p: number) => {
-  const lost = before.read[p] - before.committed[p];
+  // `seen`, not `read`: an earlier owner may have read further before it crashed
+  const lost = before.seen[p] - before.committed[p];
   return lost ? `Partition ${p} resumes at committed offset ${before.committed[p]}, so ${plural(lost, "record")} will be read again.` : `Partition ${p} resumes at offset ${before.committed[p]}, and nothing is read twice.`;
 };
 
@@ -212,14 +213,14 @@ function crash(s: GroupState, who: string) {
   const members = s.members.filter((m) => m !== who);
   const gone: GroupState = { ...s, members, owner: s.owner.map((o) => (o === who ? null : o)) };
   const { next, moved } = rebalance(s, members);
-  const again = mine.reduce((n, p) => n + s.read[p] - s.committed[p], 0);
+  const again = mine.reduce((n, p) => n + s.seen[p] - s.committed[p], 0);
   const frames = [frame(gone, mine.length ? `Consumer ${who} crashes and its heartbeats stop. Until the session times out, nobody reads ${parts(mine)}.` : `Consumer ${who} crashes. It had no partition, so nothing stops.`, { active: mine.map((p) => `p${p}`) }, 1)];
   if (mine.length && !members.length) {
     frames.push(frame(next, "No consumer is left. The records and the committed offsets are safe on the brokers, and lag grows until someone joins.", {}, 2));
     return { frames, state: next, result: "nobody left" };
   }
   for (const p of moved) {
-    const ids = s.logs[p].slice(s.committed[p], s.read[p]).map((r) => r.id);
+    const ids = s.logs[p].slice(s.committed[p], s.seen[p]).map((r) => r.id);
     frames.push(frame(next, `Consumer ${next.owner[p]} takes over. ${resumes(s, p)}`, { active: [`p${p}`], roles: { compare: ids }, badges: Object.fromEntries(ids.map((id) => [id, "again"])) }, 4));
   }
   return { frames, state: next, result: again ? `${again} to read again` : "nothing read twice" };
@@ -291,7 +292,7 @@ export default defineSim<GroupState, VizRecord[]>({
   category: "data-systems",
   summary: "Produce records by key, let consumers join, read, commit and crash, and watch offsets and lag.",
   intro:
-    "A bike-share city writes one record each time a dock door opens, with the dock's name as the **key**. The topic has three **partitions**. The rule `hash(key) % partitions` picks one, so all records of a dock stay together and in order. The number above a record is its **offset**.\n\nTwo **consumers** in one group share the partitions. A record marked **read** has been read but not committed. A greyed one is **committed**: the arrow shows the offset where reading resumes if the partition changes hands. **Lag** is how many records come after that arrow.\n\nPoll, then crash a consumer before you commit. Nothing commits by itself here; real consumers usually also commit in the background and when they hand over a partition. The hash adds up letter positions (a = 1) so you can check it. Kafka's Java client uses a murmur2 hash.",
+    "A bike-share city writes one record each time a dock door opens, with the dock's name as the **key**. The topic has three **partitions**. The rule `hash(key) % partitions` picks one, so all records of a dock stay together and in order. The number above a record is its **offset**.\n\nTwo **consumers** in one group share the partitions. A record marked **read** has been read but not committed. A greyed one is **committed**: the arrow shows the offset where reading resumes if the partition changes hands. **Lag** is how many records come after that arrow.\n\nPoll, then crash a consumer before you commit. Nothing commits by itself here; real consumers usually also commit in the background and when they hand over a partition. As in Kafka's newer `consumer` group protocol, only partitions that change hands pause. The hash adds up letter positions (a = 1) so you can check it. Kafka's Java client uses a murmur2 hash.",
   kind: "structure",
   keywords: ["kafka", "consumer group", "rebalance", "offset", "lag", "partition key", "commit", "stream", "topic"],
   complexity: [
