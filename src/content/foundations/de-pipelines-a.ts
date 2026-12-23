@@ -6,15 +6,15 @@ const txt = (code: string) => "~~~text\n" + code.replace(/^\n+|\s+$/g, "") + "\n
 
 // ── lesson 1: one picture of the whole part ──
 const MAP_NODES = [
-  { id: "app", label: "Loan app", x: 11, y: 10 },
-  { id: "kafka", label: "Kafka", x: 38, y: 10 },
-  { id: "csv", label: "Branches", x: 11, y: 40 },
-  { id: "files", label: "Files", x: 38, y: 40 },
-  { id: "spark", label: "Spark", x: 62, y: 40 },
-  { id: "wh", label: "Warehouse", x: 88, y: 40 },
-  { id: "dbt", label: "dbt", x: 88, y: 66 },
-  { id: "report", label: "Report", x: 88, y: 92 },
-  { id: "air", label: "Airflow", x: 62, y: 10 },
+  { id: "app", label: "Loan app", x: 11, y: 40 },
+  { id: "kafka", label: "Kafka", x: 38, y: 40 },
+  { id: "csv", label: "Branches", x: 11, y: 10 },
+  { id: "files", label: "Files", x: 38, y: 10 },
+  { id: "spark", label: "Spark", x: 65, y: 10 },
+  { id: "wh", label: "Warehouse", x: 65, y: 37 },
+  { id: "dbt", label: "dbt", x: 65, y: 64 },
+  { id: "report", label: "Report", x: 65, y: 92 },
+  { id: "air", label: "Airflow", x: 90, y: 37 },
 ];
 const MAP_EDGES: [string, string][] = [
   ["app", "kafka"],
@@ -79,7 +79,7 @@ export const dePipelinesLessonsA: ConceptLesson[] = [
           props: {
             title: "From a loan to a report",
             frames: [
-              { graph: { nodes: MAP_NODES, edges: MAP_EDGES, directed: true, active: ["app", "csv"] }, note: "Loans are recorded in two places: an app, all day long, and small branches that send one CSV file every night." },
+              { graph: { nodes: MAP_NODES, edges: MAP_EDGES, directed: true, active: ["app", "csv"] }, note: "Loans are recorded in two places: an app, all day long, and small branches that send one CSV file (a table saved as plain text) every night." },
               { graph: { active: ["kafka"], done: ["app", "csv"], activeEdges: [["app", "kafka"]] }, note: "**Kafka** carries events. Each loan is written down the moment it happens, in order, for any program to read." },
               { graph: { active: ["files"], done: ["app", "csv", "kafka"], activeEdges: [["kafka", "files"], ["csv", "files"]] }, note: "Everything lands in cheap storage as **files**, exactly as it came. That is the safety copy." },
               { graph: { active: ["spark"], done: ["app", "csv", "kafka", "files"], activeEdges: [["files", "spark"]] }, note: "**Spark** splits a big job over many machines. Here it reads the files, cleans them and writes neat tables." },
@@ -94,13 +94,13 @@ export const dePipelinesLessonsA: ConceptLesson[] = [
             ],
           },
         },
-        question: { type: "widget", goal: { picked: true }, prompt: "Step through and answer the pick.", hint: "Six boxes store, move or change data. One box only decides when the others run." },
-        explanation: "Sources, transport (Kafka), storage (files, warehouse), processing (Spark, dbt) and orchestration (Airflow). This is one common arrangement, not a law. Many good pipelines use only two or three of these boxes.",
+        question: { type: "widget", goal: { picked: true }, prompt: "Step through, and tap a box when you are asked.", hint: "The other boxes make, move, store, change or show data. One box only decides when they run." },
+        explanation: "Sources, transport (Kafka), storage (files, warehouse), processing (Spark, dbt) and **orchestration**, which means deciding what runs when (Airflow). This is one common arrangement, not a law. Many good pipelines use only two or three of these boxes.",
       },
       {
         kind: "question",
         title: "The right box for the job",
-        body: "The library has ten years of loans in files: 4 terabytes, far more than one computer can read in a reasonable time. Every row needs cleaning. Which tool is made for that?",
+        body: "The library has ten years of loans in files. Every row needs cleaning tonight, and one computer would need three days for it. Which tool is made for that?",
         question: {
           type: "choice",
           options: ["Airflow, because it runs jobs", "Kafka, because it moves data", "Spark, because it splits the work", "The report, because it shows the rows"],
@@ -114,7 +114,7 @@ export const dePipelinesLessonsA: ConceptLesson[] = [
         kind: "explain",
         title: "Four verbs, and two orders",
         body:
-          "Whatever the tools, a pipeline does four things:\n\n- **Extract**: get the data out of the place where it is made (the **source**).\n- **Load**: write it into the place where it will be used (the **target**).\n- **Transform**: clean, join and add up.\n- **Serve**: hand the result to a report, an app or a model.\n\nThe classic order is **ETL**: extract, transform, load. Only finished data reaches the warehouse. Many teams now use **ELT**: extract, load the raw data first, then transform it inside the warehouse. Storage has become cheap, and with the raw rows at hand you can transform them again when you find a mistake.\n\nOne run of a pipeline is often called a **job**. A job that starts at 02:00 every night is **scheduled**.",
+          "Whatever the tools, a pipeline does four things:\n\n- **Extract**: get the data out of the place where it is made (the **source**).\n- **Load**: write it into the place where it will be used (the **target**).\n- **Transform**: clean, join and add up.\n- **Serve**: hand the result to a report, an app or a machine learning model.\n\nThe classic order is **ETL**: extract, transform, load. Only finished data reaches the warehouse. Many teams now use **ELT**: extract, load the raw data first, then transform it, often inside the warehouse. Storage has become cheap, and with the raw rows at hand you can transform them again when you find a mistake. The picture you just saw does this too: the raw files are stored first, and Spark and dbt clean and count afterwards.\n\nOne run of a pipeline is often called a **job**. A job that starts at 02:00 every night is **scheduled**.",
       },
       {
         kind: "question",
@@ -178,7 +178,7 @@ loan | book | branch
         kind: "code",
         title: "A pipeline in plain Python",
         body:
-          "Real pipelines use the tools above, but the idea fits in a few lines of Python. `extract` and `count` are written for you. Finish `transform(rows)`.\n\nEach row is a dict such as `{\"loan\": \"3\", \"book\": \"Dune\", \"branch\": \"north\"}`. Return a list of clean rows:\n\n- drop rows whose book is `TEST`\n- write every branch with one capital letter: `north` and `NORTH` become `North`\n- keep only the **first** row of each loan number, in the original order",
+          "Spark, Kafka, Airflow and dbt do not run inside Pockett. You will read their code, and practise the ideas behind them in plain Python and SQL. A whole pipeline fits in a few lines. `extract` and `count` are written for you. Finish `transform(rows)`.\n\nEach row is a dict such as `{\"loan\": \"3\", \"book\": \"Dune\", \"branch\": \"north\"}`. Return a list of clean rows:\n\n- drop rows whose book is `TEST`\n- write every branch with one capital letter: `north` and `NORTH` become `North`\n- keep only the **first** row of each loan number, in the original order",
         language: "python",
         starter:
           'def extract(text):\n    rows = []\n    for line in text.strip().splitlines():\n        loan, book, branch = line.split(",")\n        rows.append({"loan": loan, "book": book, "branch": branch})\n    return rows\n\ndef transform(rows):\n    # drop tests, fix branch names, keep each loan once\n    return rows\n\ndef count(rows):\n    report = {}\n    for r in rows:\n        key = (r["branch"], r["book"])\n        report[key] = report.get(key, 0) + 1\n    return report\n\nraw = "1,Dune,North\\n2,Emma,North\\n3,Dune,north\\n1,Dune,North\\n4,TEST,North"\nprint(count(transform(extract(raw))))\n',
@@ -188,6 +188,7 @@ loan | book | branch
           { id: "report", description: "the five rows give the right report", assertionCode: `got = count(transform(extract("1,Dune,North\\n2,Emma,North\\n3,Dune,north\\n1,Dune,North\\n4,TEST,North")))\nassert got == {("North", "Dune"): 2, ("North", "Emma"): 1}, f"got {got!r}"` },
           { id: "names", description: "north, NORTH and North are one branch", assertionCode: `got = [r["branch"] for r in transform(extract("1,Dune,north\\n2,Dune,NORTH\\n3,Dune,North"))]\nassert got == ["North", "North", "North"], f"branches came out as {got!r}"` },
           { id: "same-book", description: "two loans of one book are two loans", assertionCode: `got = transform(extract("7,Emma,South\\n8,Emma,South\\n7,Emma,south"))\nassert [r["loan"] for r in got] == ["7", "8"], f"loans 7 and 8 are different loans, and the second 7 is a repeat; got {got!r}"` },
+          { id: "first", description: "the first row of a loan number is the one that stays", assertionCode: `got = transform(extract("9,Emma,South\\n9,Dune,South"))\nassert [r["book"] for r in got] == ["Emma"], f"loan 9 came first with Emma, so that row stays; got {got!r}"` },
           { id: "tests", description: "tests are dropped, whatever branch they name", assertionCode: `got = transform(extract("5,TEST,South\\n6,Emma,South"))\nassert [r["loan"] for r in got] == ["6"], f"got {got!r}"` },
         ],
         hints: ["Keep a `set` of the loan numbers you have seen, and skip a row whose number is in it.", '`"nORTH".capitalize()` gives `"North"`.'],
@@ -425,7 +426,7 @@ loan | book | branch
         kind: "explain",
         title: "Reading the log",
         body:
-          "A CDC tool, such as **Debezium**, starts with a **snapshot**: it copies the table as it is now. Then it follows the log from that point. Every change becomes an event with an operation and the row before and after:\n\n- `c`: created. There is only an `after`.\n- `u`: updated.\n- `d`: deleted. There is only a `before`.\n- `r`: read during the snapshot.\n\nHow much of the old row is in `before` depends on the database's settings. With PostgreSQL's default settings it is only the key columns.\n\nThe reader remembers its **position** in the log. After a crash it goes back to the last position it saved, so some events may arrive twice. That is the **at-least-once** delivery from the systems part, and the cure is the same: make a repeat harmless.",
+          "A CDC tool, such as **Debezium**, starts with a **snapshot**: it copies the table as it is now. Then it follows the log from that point. Every change becomes an event with an operation and the row before and after:\n\n- `c`: created. There is only an `after`.\n- `u`: updated. The new row is in `after`.\n- `d`: deleted. There is only a `before`.\n- `r`: read during the snapshot.\n\nHow much of the old row is in `before` depends on the database's settings. With PostgreSQL's defaults, a delete carries only the key columns, and an update usually has no `before` at all.\n\nThe reader remembers its **position** in the log. After a crash it goes back to the last position it saved, so some events may arrive twice. This is called **at-least-once** delivery. The cure is to make a repeat harmless.",
       },
       {
         kind: "question",
@@ -669,7 +670,7 @@ WHERE temp <> 'n/a';
         kind: "explain",
         title: "Fill in the box, don't add a page",
         body:
-          "A baker writes each day's sales on a wall calendar. If she is unsure whether she did Monday, she writes Monday's number in Monday's box again. Nothing breaks. If she kept a till roll instead and added a line each time, a second try would count Monday twice.\n\nA job is **idempotent** when running it twice leaves the same result as running it once. You may know the word from the systems part, where a payment service remembers the keys of requests it has seen. A load has no such keys. It uses the **shape of the data**: it replaces a whole box instead of adding to a pile.\n\nThis matters because loads *will* run twice. Schedulers retry, people press the button again, and a job can finish its work and die before it says so.",
+          "A baker writes each day's sales on a wall calendar. If she is unsure whether she did Monday, she writes Monday's number in Monday's box again. Nothing breaks. If she kept a till roll instead and added a line each time, a second try would count Monday twice.\n\nA job is **idempotent** when running it twice leaves the same result as running it once. A good load gets there through the **shape of the data**: it replaces a whole box instead of adding to a pile.\n\nThis matters because loads *will* run twice. Schedulers retry, people press the button again, and a job can finish its work and die before it says so.",
       },
       {
         kind: "question",
@@ -711,7 +712,7 @@ COMMIT;
       {
         kind: "question",
         title: "The word that breaks reruns",
-        body: "This job must give the same result when Tuesday's run is repeated on Friday. Tap the pieces that make it safe. In Airflow, `{{ ds }}` is replaced by the date the run is **for**.",
+        body: "This job must give the same result when Tuesday's run is repeated on Friday. Tap the pieces that make it safe. In Airflow, a scheduler you will meet later, `{{ ds }}` is replaced by the run's own date. Tuesday's run keeps Tuesday's date, whenever it is repeated.",
         question: {
           type: "blanks",
           language: "sql",
@@ -720,7 +721,7 @@ COMMIT;
           options: ["DELETE FROM", "INSERT INTO", "'{{ ds }}'", "CURRENT_DATE", "MAX(day)"],
           hint: "On Friday, what would CURRENT_DATE say?",
         },
-        explanation: "Clear the day, then fill the same day. With `CURRENT_DATE`, a rerun on Friday would delete Tuesday and then load Friday. The date a run is for is an **input** of the job, never something it reads from the clock.",
+        explanation: "Clear the day, then fill the same day. With `CURRENT_DATE`, a rerun on Friday would delete Tuesday and then load Friday. The date is an **input** of the job, never something it reads from the clock. (Which day should a run load, its own or the one before? That depends on the schedule. A plain daily schedule in Airflow 3 gives each run the day it **starts**, so a job that starts at 02:00 and wants the finished day has to ask for the day before. The Airflow lessons show how.)",
       },
       {
         kind: "code",

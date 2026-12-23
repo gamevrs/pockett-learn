@@ -105,6 +105,11 @@ export default function test(t: VizTestKit) {
   t.equal(play("cap:0, mug:4", [["apply", { count: "1" }]]), { source: ["mug 4"], replica: ["mug 4"], position: 1 }, "deleting what is not there is no event");
   t.equal(play("mug:9, mug:8, mug:7", [["apply", { count: "all" }], ["restart", { back: 3 }], ["apply", { count: "1" }]]), { source: ["mug 7"], replica: ["mug 9"], position: 1 }, "a repeat brings an old value back for a moment");
 
+  // repeated events: only a value that a later repeat overwrites is called temporary
+  const notes = (text: string, back: number) => t.run(t.run(t.run(t.init(text), "apply", { count: "all" }).state, "restart", { back }).state, "apply", { count: "all" }).frames.map((f) => f.note);
+  t.equal(notes("mug:12, mug:14", 2).map((n) => n.includes("for a moment")), [true, false, false], "12 is temporary, 14 is not");
+  t.equal(notes("cap:5, cap:0, cap:8", 3).filter((n) => n.includes("for a moment")).length, 1, "only the first cap is temporary");
+
   for (const d of [1, 2, 3] as const) {
     for (const q of t.questions("rows-after", d, 40)) {
       const { log, k, sum } = q.data as { log: string[]; k: number; sum: boolean };

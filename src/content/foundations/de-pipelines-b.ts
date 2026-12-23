@@ -145,7 +145,7 @@ export const dePipelinesLessonsB: ConceptLesson[] = [
               },
               {
                 tables: { roles: { removed: ["s2"], compare: ["s4"] } },
-                note: "10:04 is not after 10:05. Not now, and not in any later run: the watermark only goes up.",
+                note: "10:04 is not after 10:05. Not now, and not in any later run: the watermark only goes up. Only a new edit of catch 2 would save it.",
               },
               {
                 code: pull("09:55"),
@@ -192,7 +192,7 @@ export const dePipelinesLessonsB: ConceptLesson[] = [
         tests: [
           { id: "harbour", description: "the harbour at 11:00: catch 2 is found", assertionCode: `rows = [{"id": 0, "updated": 500}, {"id": 1, "updated": 598}, {"id": 2, "updated": 604}, {"id": 3, "updated": 605}, {"id": 4, "updated": 650}]\nbatch, mark = next_batch(rows, 605, 10)\nassert [r["id"] for r in batch] == [1, 2, 3, 4], f"batch had ids {[r['id'] for r in batch]}"\nassert mark == 650, f"the new watermark should be 650, got {mark}"` },
           { id: "never-back", description: "the watermark never goes down", assertionCode: `batch, mark = next_batch([{"id": 1, "updated": 80}, {"id": 2, "updated": 95}], 100, 10)\nassert [r["id"] for r in batch] == [2], f"batch had ids {[r['id'] for r in batch]}"\nassert mark == 100, f"the only row found is from minute 95, but the watermark was already 100; got {mark}"` },
-          { id: "empty", description: "nothing to read: an empty batch, the same watermark", assertionCode: `try:\n    got = next_batch([{"id": 1, "updated": 50}], 100, 10)\nexcept ValueError:\n    raise AssertionError("max() of an empty list fails. Include the old watermark in it")\nassert got == ([], 100), f"got {got!r}"` },
+          { id: "empty", description: "nothing to read: an empty batch, the same watermark", assertionCode: `try:\n    got = next_batch([{"id": 1, "updated": 50}], 100, 10)\nexcept ValueError:\n    raise AssertionError("max() of an empty list fails. Include the old watermark in it")\nassert got is not None and tuple(got) == ([], 100), f"got {got!r}"` },
           { id: "edge", description: "a row exactly on the lower edge is not read", assertionCode: `batch, mark = next_batch([{"id": 1, "updated": 90}, {"id": 2, "updated": 91}], 100, 10)\nassert [r["id"] for r in batch] == [2], "greater than 90, not equal to it"` },
         ],
         hints: ["A list comprehension with `r[\"updated\"] > watermark - overlap` gives the batch.", "Put the old watermark into the `max`: `max([watermark] + [...])`. That covers the empty batch too."],
@@ -259,7 +259,7 @@ export const dePipelinesLessonsB: ConceptLesson[] = [
               { line: 10, tables: { badges: { v3: "repeat" } }, note: "Next: `animal` must be cat, dog or bird.", pick: { prompt: "Which row has a value that is not on the list? Tap it.", answer: "v4" } },
               { tables: { roles: { removed: ["v4"] }, badges: { v3: "repeat", v4: "typo" } }, line: 10, note: "`catt`. In a report per animal, that is a fourth species." },
               { tables: { cells: [{ row: "v5", col: "kg", role: "removed" }], badges: { v3: "repeat", v4: "typo", v5: "range" } }, note: "A dog of 230 kg passes every check in this file. A range check would catch it: above 0, below 120." },
-              { tables: { cells: [{ row: "v6", col: "owner", role: "removed" }], badges: { v3: "repeat", v4: "typo", v5: "range", v6: "no owner" } }, note: "Owner O9 is not in the owners table. A relationship check would find it. A join would silently drop the visit." },
+              { tables: { cells: [{ row: "v6", col: "owner", role: "removed" }], badges: { v3: "repeat", v4: "typo", v5: "range", v6: "no owner" } }, note: "Owner O9 is not in the owners table. A relationship check would find it. An inner join would silently drop the visit." },
             ],
           },
         },
@@ -270,7 +270,7 @@ export const dePipelinesLessonsB: ConceptLesson[] = [
         kind: "explain",
         title: "Stop, warn or set aside",
         body:
-          "A check found something. Now what? Decide before it happens:\n\n- **Stop** the pipeline when a wrong number would do harm: payments, medicine, repeated ids in a table that everyone joins. Yesterday's data is better than wrong data.\n- **Warn** when it is odd but not dangerous, and let the run continue.\n- **Set aside**: move the bad rows to a **quarantine** table with the reason, and let the good ones go on. It is the dead-letter queue from the systems part, for rows. Like there, somebody has to look at it.\n\n**Check before you publish.** Write the new data to a place nobody reads, check it there, then swap it in. This is called **write, audit, publish**. If the check runs after the data is live, readers find the problem at the same time as you do.",
+          "A check found something. Now what? Decide before it happens:\n\n- **Stop** the pipeline when a wrong number would do harm: payments, medicine, repeated ids in a table that everyone joins. Yesterday's data is better than wrong data.\n- **Warn** when it is odd but not dangerous, and let the run continue.\n- **Set aside**: move the bad rows to a **quarantine** table with the reason, and let the good ones go on. Somebody has to look at that table, or it fills up unread.\n\n**Check before you publish.** Write the new data to a place nobody reads, check it there, then swap it in. This is called **write, audit, publish**. If the check runs after the data is live, readers find the problem at the same time as you do.",
       },
       {
         kind: "question",
@@ -278,7 +278,7 @@ export const dePipelinesLessonsB: ConceptLesson[] = [
         body: "Order one run of a write, audit, publish pipeline for the clinics.",
         question: {
           type: "order",
-          items: ["Load the new visits into a staging table", "Run the checks on the staging table", "Move rows that fail into quarantine", "Swap the checked rows into the live table", "Tell the owner how many rows were set aside"],
+          items: ["Load the new visits into a staging table", "Run the checks on the staging table", "Move rows that fail into quarantine", "Swap the checked rows into the live table", "Report what went live and how many rows were set aside"],
           hint: "Nothing may reach the live table before it has been checked.",
         },
         explanation: "The live table changes in a single step, after the checks. Until then, readers see yesterday's version, which is complete.",
@@ -493,10 +493,10 @@ models:
         body: "Your own table has a column `kg` that must become `weight_kg`. Twelve reports read it. Order the steps so that nothing breaks on the way.",
         question: {
           type: "order",
-          items: ["Add `weight_kg` and fill both columns", "Tell the readers, with a date for the end of `kg`", "Readers switch to `weight_kg`, one by one", "Check that nobody reads `kg` any more", "Remove `kg`"],
+          items: ["Add `weight_kg` and fill both columns", "Tell the readers it is there, and when `kg` will end", "Readers switch to `weight_kg`, one by one", "Check that nobody reads `kg` any more", "Remove `kg`"],
           hint: "For a while, both names exist.",
         },
-        explanation: "This is *expand, migrate, contract*, from the lesson on changing a schema without downtime, with reports in place of servers. In data work the middle takes weeks, because the readers belong to other teams.",
+        explanation: "This is called *expand, migrate, contract*. The systems part uses the same steps for a running app. In data work the middle takes weeks, because the readers belong to other teams.",
       },
       {
         kind: "code",
