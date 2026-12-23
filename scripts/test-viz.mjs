@@ -31,6 +31,7 @@ const { checkVizLab, stableJson } = await load("lib/viz/goals.ts");
 const { numbersInput, graphInput, pointsInput, recordsInput, eventsInput, keyHash } = await load("lib/viz/input.ts");
 const { traceProblems, resolveFrames, pickTarget, pickNoun, nodeLabel, tagsFor } = await load("learn/widgets/iv/model.ts");
 const { axisText, axisTicks, blockNumbers, laneGroups, markerSlot, placeBars, tickLabels } = await load("learn/widgets/iv/lanes.ts");
+const { edgeEnds, outlineDist } = await load("learn/widgets/iv/layout.ts");
 const { vizLabProblems } = await load("learn/widgets/viz/model.ts");
 const { parseBlanks, blanksProblems, blankIsRight } = await load("learn/blanks.ts");
 
@@ -125,6 +126,25 @@ if (!only.length) {
   check(W, stableJson(blockNumbers([block("a", { at: 3 }), block("b"), block("c", { at: 9 })])) === "[3,4,9]" && markerSlot([block("a", { at: 3 }), block("c", { at: 9 })], 5) === 1 && markerSlot([block("a")], 1) === 1, "lanes: numbers and marker places");
   check(W, laneGroups([{ id: "a", group: "X" }, { id: "b" }, { id: "c", group: "X" }], undefined).length === 2 && laneGroups([], ["A", "B"]).length === 2, "lanes: groups gather their lanes and may be empty");
   check(W, axisTicks({ from: 0, to: 60 }).map((x) => x[0]).join() === "0,20,40,60" && tickLabels({ from: 0, to: 60, unit: "min" }, 300, 6).at(-1).label === "60 min", "lanes: round ticks, the unit on the last");
+  // graph edges end at the node's real outline: circles as before, pills at their flat or round end
+  {
+    const circ = (x, y) => ({ x, y, hw: 4.6, hh: 4.6 });
+    const pill = (x, y) => ({ x, y, hw: 12, hh: 4.6 });
+    const near = (a, b) => Math.abs(a - b) < 1e-9;
+    const c = edgeEnds(circ(0, 0), circ(30, 0), true);
+    check(W, near(c.x2, 30 - 4.6 - 0.6) && near(c.y2, 0), "edges: a directed edge into a circle ends R + 0.6 short, as before");
+    const p = edgeEnds(circ(0, 0), pill(40, 0), true);
+    check(W, near(p.x2, 40 - 12 - 0.6), "edges: a sideways edge into a pill ends at its flat end");
+    const v = edgeEnds(circ(40, 0), pill(40, 20), true);
+    check(W, near(v.y2, 20 - 4.6 - 0.6), "edges: a vertical edge into a pill ends at its top");
+    check(W, near(outlineDist(12, 4.6, 0, 1), 4.6) && near(outlineDist(12, 4.6, 1, 0), 12), "edges: outline distance of a pill");
+    const u = edgeEnds(circ(0, 0), pill(40, 0), false);
+    check(W, u.x1 === 0 && u.x2 === 40 && near(u.mid.x, (4.6 + 28) / 2), "edges: undirected edges stay centre to centre, the label sits mid-way in the visible part");
+    const t = edgeEnds(pill(0, 0), pill(20, 0), true);
+    check(W, Math.hypot(t.x2 - t.x1, t.y2 - t.y1) >= 1.9 && t.x2 > t.x1, "edges: nodes that nearly touch keep a visible stub");
+    const back = edgeEnds(pill(40, 0), circ(0, 0), true);
+    check(W, near(back.x2, 4.6 + 0.6), "edges: a reverse edge ends short of the circle too");
+  }
   check(W, axisTicks({ from: 0, to: 30, clock: "23:50" }).map((x) => x[1]).join() === "23:50,00:00,00:10,00:20" && axisText({ from: 0, to: 30, clock: "12:00" }, 22) === "12:22" && axisText({ from: 0, to: 9, unit: "s" }, 4) === "4 s", "lanes: clock axes write times of day");
   for (const s of seeds(60)) {
     const rng = createRng(s);
