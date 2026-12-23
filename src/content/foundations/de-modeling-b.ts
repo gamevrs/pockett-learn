@@ -6,7 +6,9 @@ const txt = (code: string) => "~~~text\n" + code.replace(/^\n+|\s+$/g, "") + "\n
 type Cell = string | number | boolean | null;
 const row = (id: string, ...cells: Cell[]) => ({ id, cells });
 const table = (id: string, title: string, columns: string[], rows: ReturnType<typeof row>[], sub?: string) => ({ id, title, sub, columns, rows });
-const needsOrderBy = (by: string) => `assert(/\\border\\s+by\\b/i.test(result.sql), "End the query with ORDER BY ${by}: only that guarantees the row order");`;
+/** The outermost query must end with ORDER BY: one inside OVER (...) or a sub-query does not count. */
+const needsOrderBy = (by: string) =>
+  `let _q = result.sql.replace(/--.*$/gm, "");\nfor (let p = ""; p !== _q; ) { p = _q; _q = _q.replace(/\\([^()]*\\)/g, " "); }\nassert(/\\border\\s+by\\b/i.test(_q), "End the query with ORDER BY ${by}: only that guarantees the row order");`;
 
 type Choice = { type: "choice"; options: string[]; answer: number; feedback?: Record<number, string>; hint?: string };
 /** Moves the correct option (written first) to position `pos`, and renumbers the feedback to match. */
@@ -147,7 +149,7 @@ changes: member | city   | day
         language: "sql",
         setup: `CREATE TABLE changes (member TEXT, city TEXT, day INTEGER);
 INSERT INTO changes VALUES ('ana', 'Oslo', 20), ('bo', 'Oslo', 3), ('ana', 'Lisbon', 1), ('cy', 'Rome', 12), ('ana', 'Porto', 9), ('cy', 'Bonn', 25);`,
-        starter: "SELECT member, city, day AS valid_from, NULL AS valid_to\nFROM changes\nORDER BY member, day;\n",
+        starter: "SELECT member, city, day\nFROM changes;\n",
         solution: `SELECT member, city, day AS valid_from,
   LEAD(day) OVER (PARTITION BY member ORDER BY day) AS valid_to
 FROM changes
@@ -207,7 +209,7 @@ ORDER BY o.id;
           "**Type 1** overwrites (no history). **Type 2** closes the old row and adds a new one with dates (full history). **Type 3** adds a `prev` column (one step of history).",
           "Use half-open ranges, `valid_from <= day < valid_to`, with NULL `valid_to` on the current row, so every day matches exactly one row.",
           "An **as-of join** puts the date conditions in the `ON`. Without them, a join to a type 2 table multiplies rows.",
-          "`LEAD` over each member's changes turns a change log into type 2 rows. dbt snapshots do the same for you and add `dbt_valid_from` and `dbt_valid_to`.",
+          "`LEAD` over each member's changes turns a change log into type 2 rows. dbt snapshots build such a table for you by comparing the source at each run, so they miss a value that came and went between two runs.",
         ],
       },
     ],
@@ -279,7 +281,7 @@ ORDER BY o.id;
           props: { sim: "sessionize", input: "ana@0, ana@30, ana@60, ana@91, bo@5, bo@35", allow: ["sessionize"], task: "Set the gap to 30 and press **Sessionize**." },
           after: true,
         },
-        question: { type: "number", answer: 3, hint: "A gap of exactly 30 does not start a new session. Check each gap: 30, 30, 31 for ana; 30 for bo." },
+        question: { type: "number", answer: 3, hint: "A gap of exactly 30 does not start a new session. Write down each visitor's gaps, then count one session per visitor plus one per gap that is too long." },
         explanation: "ana's gaps are 30, 30 and 31, so only the last one splits: 2 sessions. bo's single gap is exactly 30, which stays together: 1 session. Total 3. The boundary rule (more than, not at least) matters.",
       },
       {
@@ -505,7 +507,7 @@ ORDER BY o.id, sku;
           { id: "t2", description: "sku and qty are read out of each item", assertionCode: `assertEqual(rows.slice(0, 3).map((r) => [r.sku, r.qty]), [["bun", 1], ["tea", 2], ["pie", 3]], "Read sku and qty from each element, e.g. json_extract(j.value, '$.sku')");` },
           { id: "t3", description: "the empty order is kept with NULLs", assertionCode: `const c = rows.find((r) => r.id === 3);\nassert(c !== undefined, "Order 3 has no items, but it must appear once. A plain join with json_each drops it: use LEFT JOIN");\nassertEqual([c.sku, c.qty], [null, null], "Order 3 should have NULL sku and NULL qty");` },
         ],
-        hints: ["`json_each(o.items)` gives one row per element, with the element in its `value` column.", "To keep orders whose list is empty, `LEFT JOIN json_each(o.items) j ON 1`."],
+        hints: ["`json_each(o.items)` gives one row per element, with the element in its `value` column. It also has a column called `id`, so write `o.id` for the order's.", "To keep orders whose list is empty, `LEFT JOIN json_each(o.items) j ON 1`."],
       },
       {
         kind: "recap",
@@ -535,7 +537,7 @@ ORDER BY o.id, sku;
           "A coffee-van chain's dashboard asks the same question all day: sales per van per day. Scanning every sale each time is slow, so a job builds an **aggregate table** (a rollup) at a coarser grain: one row per van per day with `orders` and `revenue`. The dashboard reads that small table.\n\n" +
           "A second shortcut is the **one big table** (OBT): the fact joined to all its dimensions in advance, so analysts never write a join. It is easy to use and fast to scan in a columnar warehouse, at the price of repeated values and a rebuild whenever a dimension changes.\n\n" +
           "The trap: not every number can be rolled up.\n\n" +
-          "- **Additive**: revenue, orders. Add them up over any grouping.\n- **Non-additive**: averages, ratios, percentages. Do not average averages. Store the parts (`SUM` and `COUNT`) and divide at the end.\n- **Distinct counts**: unique visitors per day cannot be summed to a week, because someone visiting on two days counts twice. Keep the detail, or use an approximate sketch such as HyperLogLog.\n\n" +
+          "- **Additive**: revenue, orders. Add them up over any grouping.\n- **Non-additive**: averages, ratios, percentages. Do not average averages. Store the parts (`SUM` and `COUNT`) and divide at the end.\n- **Distinct counts**: unique visitors per day cannot be summed to a week, because someone visiting on two days counts twice. Keep the detail, or store a **sketch**: a small summary that can be merged across days and estimates the count, such as HyperLogLog.\n\n" +
           "Name an aggregate's grain in its table name (`agg_van_day`), keep the detailed table, and rebuild the aggregate from it.",
       },
       {
@@ -620,14 +622,14 @@ agg_van_day: van | day | orders | avg_order
              A   | 1   | 10     | 3.0
              A   | 2   | 30     | 5.0
              B   | 1   | 20     | 4.0
-             B   | 2   | 20     | 4.0
+             B   | 2   | 60     | 2.0
              C   | 1   | 5      | 2.0
 `) +
           "\nReturn one row per van with `van`, `orders` (all its orders) and `avg_order` (the true average over all its orders). Order by `van`.",
         language: "sql",
         setup: `CREATE TABLE agg_van_day (van TEXT, day INTEGER, orders INTEGER, avg_order REAL);
-INSERT INTO agg_van_day VALUES ('A', 1, 10, 3.0), ('A', 2, 30, 5.0), ('B', 1, 20, 4.0), ('B', 2, 20, 4.0), ('C', 1, 5, 2.0);`,
-        starter: "SELECT van, SUM(orders) AS orders, AVG(avg_order) AS avg_order\nFROM agg_van_day\nGROUP BY van\nORDER BY van;\n",
+INSERT INTO agg_van_day VALUES ('A', 1, 10, 3.0), ('A', 2, 30, 5.0), ('B', 1, 20, 4.0), ('B', 2, 60, 2.0), ('C', 1, 5, 2.0);`,
+        starter: "SELECT van, orders, avg_order\nFROM agg_van_day\nORDER BY van;\n",
         solution: `SELECT van,
   SUM(orders) AS orders,
   SUM(orders * avg_order) * 1.0 / SUM(orders) AS avg_order
@@ -636,11 +638,11 @@ GROUP BY van
 ORDER BY van;
 `,
         tests: [
-          { id: "t1", description: "one row per van with total orders", assertionCode: `assertEqual(rows.map((r) => [r.van, r.orders]), [["A", 40], ["B", 40], ["C", 5]], "Total orders: A 40, B 40, C 5");` + needsOrderBy("van") },
+          { id: "t1", description: "one row per van with total orders", assertionCode: `assertEqual(rows.map((r) => [r.van, r.orders]), [["A", 40], ["B", 80], ["C", 5]], "Total orders: A 40, B 80, C 5");` + needsOrderBy("van") },
           { id: "t2", description: "van A is a weighted average", assertionCode: `const a = rows.find((r) => r.van === "A");\nassert(a !== undefined && Math.abs(a.avg_order - 4.5) < 0.001, "Van A: (10*3 + 30*5) / 40 = 4.5. AVG(avg_order) gives 4.0 because it gives both days equal weight");` },
-          { id: "t3", description: "other vans", assertionCode: `const b = rows.find((r) => r.van === "B");\nconst c = rows.find((r) => r.van === "C");\nassert(Math.abs(b.avg_order - 4) < 0.001 && Math.abs(c.avg_order - 2) < 0.001, "B averages 4.0 and C averages 2.0");` },
+          { id: "t3", description: "other vans", assertionCode: `const b = rows.find((r) => r.van === "B");\nconst c = rows.find((r) => r.van === "C");\nassert(b !== undefined && Math.abs(b.avg_order - 2.5) < 0.001, "Van B: (20*4 + 60*2) / 80 = 2.5");\nassert(c !== undefined && Math.abs(c.avg_order - 2) < 0.001, "Van C has one day, so its average stays 2.0");` },
         ],
-        hints: ["The total money is `SUM(orders * avg_order)`.", "Divide it by `SUM(orders)`. Multiply by 1.0 so SQLite does not use whole-number division."],
+        hints: ["The total money is `SUM(orders * avg_order)`.", "Divide it by `SUM(orders)`. If both sides were whole numbers, SQLite would drop the decimals: multiplying by 1.0 first prevents that."],
       },
       {
         kind: "recap",
@@ -681,7 +683,7 @@ ORDER BY van;
           type: "iv-trace",
           props: {
             lang: "sql",
-            title: "Revenue of customer ana",
+            title: "Revenue over all orders",
             frames: [
               {
                 code: ["SELECT SUM(o.total) AS revenue", "FROM orders o", "LEFT JOIN items i ON i.order_id = o.id;"],
@@ -702,7 +704,7 @@ ORDER BY van;
                 },
                 vars: { "real revenue": 80 },
                 note: "The result has one row per item, plus one for order 3, which has no items. Four rows, from three orders.",
-                pick: { prompt: "The total should be 80. Tap the row that adds **30 that is not new** to the sum.", answer: "j2" },
+                pick: { prompt: "The total should be 80. Read from the top and tap the row that adds a **30 already counted** to the sum.", answer: "j2" },
               },
               {
                 tables: { roles: { removed: ["j2"], compare: ["j1"] } },
@@ -795,7 +797,7 @@ items: order_id | sku
 CREATE TABLE items (order_id INTEGER, sku TEXT);
 INSERT INTO orders VALUES (1, 'ana', 30), (2, 'ana', 30), (3, 'bo', 20), (4, 'cy', 15);
 INSERT INTO items VALUES (1, 'tea'), (1, 'bun'), (2, 'pie'), (2, 'tea'), (2, 'jam');`,
-        starter: "SELECT o.cust, SUM(o.total) AS revenue, COUNT(i.sku) AS n_items\nFROM orders o\nLEFT JOIN items i ON i.order_id = o.id\nGROUP BY o.cust\nORDER BY o.cust;\n",
+        starter: "SELECT SUM(o.total) AS revenue, COUNT(i.sku) AS n_items\nFROM orders o\nLEFT JOIN items i ON i.order_id = o.id;\n",
         solution: `SELECT o.cust,
   SUM(o.total) AS revenue,
   COALESCE(SUM(i.n), 0) AS n_items
@@ -810,7 +812,7 @@ ORDER BY o.cust;
 `,
         tests: [
           { id: "t1", description: "one row per customer", assertionCode: `assertEqual(rows.map((r) => r.cust), ["ana", "bo", "cy"], "One row each for ana, bo and cy");` + needsOrderBy("o.cust") },
-          { id: "t2", description: "revenue counts each order once", assertionCode: `const ana = rows.find((r) => r.cust === "ana");\nassert(ana.revenue !== 150, "ana's revenue is 150: her orders were repeated once per item (30*2 + 30*3). Aggregate the items per order before joining");\nassert(ana.revenue !== 30, "ana's revenue is 30: SUM(DISTINCT total) merged her two equal orders");\nassertEqual(rows.map((r) => r.revenue), [60, 20, 15], "Revenue: ana 30 + 30 = 60, bo 20, cy 15");` },
+          { id: "t2", description: "revenue counts each order once", assertionCode: `const ana = rows.find((r) => r.cust === "ana");\nassert(ana !== undefined, "No row for ana: return one row per customer, with cust");\nassert(ana.revenue !== 150, "ana's revenue is 150: her orders were repeated once per item (30*2 + 30*3). Aggregate the items per order before joining");\nassert(ana.revenue !== 30, "ana's revenue is 30: SUM(DISTINCT total) merged her two equal orders");\nassertEqual(rows.map((r) => r.revenue), [60, 20, 15], "Revenue: ana 30 + 30 = 60, bo 20, cy 15");` },
           { id: "t3", description: "item lines are counted too", assertionCode: `assertEqual(rows.map((r) => r.n_items), [5, 0, 0], "ana's orders have 2 + 3 = 5 item lines; bo and cy have none, so 0");` },
         ],
         hints: ["Count the items per order in a sub-query first: one row per `order_id`.", "Join that sub-query to `orders`, then sum `o.total` and the counts per customer. Use `COALESCE` for customers with no items."],

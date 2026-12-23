@@ -73,6 +73,14 @@ export default function test(t: VizTestKit) {
   const refused = t.run(t.init("ana:Lisbon@5, bo:Oslo@8"), "as-of", { member: "bo", day: 2 }, true);
   t.check(refused.error !== undefined, "a day before the member appeared is refused");
 
+  // days: two members may change on one day, one member may not, and time never runs backwards
+  t.equal(t.run(t.init("ana:Lisbon@1, bo:Oslo@1, ana:Porto@9, bo:Rome@9"), "apply").result, "2 / 4 / 2 rows", "two members on the same days");
+  t.check(!t.sim.input.parse("ana:Lisbon@1, ana:Porto@9, ana:Oslo@9").ok, "two changes of one member on one day are refused");
+  t.check(!t.sim.input.parse("ana:Lisbon@9, bo:Oslo@3").ok, "changes out of time order are refused");
+  // the day a row closes belongs to the next row
+  const edge = (day: number) => t.run(t.init("ana:Lisbon@1, ana:Porto@9, ana:Oslo@20"), "as-of", { member: "ana", day }).result;
+  t.equal([edge(8), edge(9), edge(19), edge(20)], ["Lisbon: type 2 right", "Porto: type 2, type 3 right", "Porto: type 2, type 3 right", "Oslo: type 1, type 2, type 3 right"], "boundaries of the as-of lookup");
+
   // presets
   const nobody = t.run(t.init("ana:Lisbon@1, bo:Oslo@4, cy:Rome@8"), "apply");
   t.equal(nobody.result, "3 / 3 / 3 rows", "nobody moves: all three keep 3 rows");
