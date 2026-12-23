@@ -132,7 +132,7 @@ run_pipeline(["clean", "download"], {"clean": ["download"]}, {"download"})
           { id: "t1", description: "everything works, tasks listed out of order", assertionCode: `_r = run_pipeline(["publish", "clean", "download"], {"clean": ["download"], "publish": ["clean"]}, set())\nassert _r == {"publish": "success", "clean": "success", "download": "success"}, f"nothing fails, so all three succeed, got {_r}"` },
           { id: "t2", description: "a failure stops everything below it", assertionCode: `_r = run_pipeline(["download", "clean", "publish"], {"clean": ["download"], "publish": ["clean"]}, {"download"})\nassert _r == {"download": "failed", "clean": "upstream_failed", "publish": "upstream_failed"}, f"clean and publish never run when download fails, got {_r}"` },
           { id: "t3", description: "an independent branch still succeeds", assertionCode: `_r = run_pipeline(["a", "b", "c", "d"], {"c": ["a"], "d": ["b"]}, {"a"})\nassert _r == {"a": "failed", "b": "success", "c": "upstream_failed", "d": "success"}, f"b and d do not depend on a, so they succeed, got {_r}"` },
-          { id: "t4", description: "a join needs all of its upstream tasks", assertionCode: `_r = run_pipeline(["x", "y", "join"], {"join": ["x", "y"]}, {"y"})\nassert _r["join"] == "upstream_failed", f"join needs both x and y, and y failed, got {_r}"\nassert _r["x"] == "success", f"x has nothing to do with the failure, got {_r}"` },
+          { id: "t4", description: "a join needs all of its upstream tasks", assertionCode: `_r = run_pipeline(["x", "y", "join"], {"join": ["x", "y"]}, {"y"})\nassert _r.get("join") == "upstream_failed", f"join needs both x and y, and y failed, got {_r}"\nassert _r.get("x") == "success", f"x has nothing to do with the failure, got {_r}"` },
         ],
         hints: ["Write a helper that finds a task's state by first finding the states of the tasks it needs (a recursive call).", "A task whose upstream tasks are not all `success` becomes `upstream_failed` without being run. Store each state so it is only worked out once."],
       },
@@ -230,7 +230,7 @@ from airflow.providers.___.operators.bash import BashOperator`,
       {
         kind: "explain",
         title: "The file is read, not run",
-        body: "Airflow does not run your DAG file when a run is due. A separate process, the **dag processor**, **parses** it, which means importing it and looking at which DAG objects come out. The scheduler plans runs from that result, and a **worker** later runs each task's function.\n\nThe processor re-reads each file often. By default it waits at least 30 seconds between two parses of the same file (the setting is `min_file_process_interval`), and it gives a file 30 seconds to import (`dagbag_import_timeout`).\n\nSo **anything at the top level of the file, and anything in the body of the `@dag` function outside a task, runs on every parse**, not once per night. A slow query or an API call there runs every half minute, and a slow import can make the whole DAG disappear from the screen.",
+        body: "Airflow does not wait for a run to look at your DAG file. A separate process, the **dag processor**, keeps **parsing** it, which means importing it and looking at which DAG objects come out. The scheduler plans runs from that result. Later a **worker** imports the file as well, and runs the function of the one task it was given.\n\nThe processor re-reads each file often. By default it waits at least 30 seconds between two parses of the same file (the setting is `min_file_process_interval`), and it gives a file 30 seconds to import (`dagbag_import_timeout`).\n\nSo **anything at the top level of the file, and anything in the body of the `@dag` function outside a task, runs on every parse** (and again each time a worker loads the file for a task), not once per night. A slow query or an API call there runs every half minute, and a slow import can make the whole DAG disappear from the screen.",
       },
       {
         kind: "question",
@@ -262,7 +262,7 @@ from airflow.providers.___.operators.bash import BashOperator`,
                 lanes: {
                   items: { work: [{ id: "w1", label: "send_digest", at: 70, len: 10, tag: 2 }] },
                 },
-                note: "At 70 s a run is due, and the worker runs the task. That code ran once, while the top-level code ran at every parse.",
+                note: "At 70 s a run is due. The worker loads the file once more and runs the task. The task's own code ran once, the top-level code four times.",
               },
             ],
           },
@@ -285,7 +285,7 @@ from airflow.providers.___.operators.bash import BashOperator`,
           },
           hint: "Which code runs only when a task instance runs?",
         },
-        explanation: "Only a task's function runs on a worker, once per task instance. Everything else in the file is evaluated at parse time, so keep it cheap and free of side effects.",
+        explanation: "Only a task's function waits for a run. Everything else in the file is evaluated every time the file is imported, so keep it cheap and free of side effects.",
       },
       {
         kind: "code",
@@ -328,9 +328,9 @@ b.downstream    # [c]
 `,
         tests: [
           { id: "t1", description: "a chain", assertionCode: `a, b, c = Task("a"), Task("b"), Task("c")\n_r = a >> b >> c\nassert a.downstream == [b], f"a >> b should put b downstream of a, got {[t.name for t in a.downstream]}"\nassert b.downstream == [c], f"in a >> b >> c, c belongs after b (not after a): got {[t.name for t in b.downstream]}"\nassert _r is c, "a chain returns its last task"` },
-          { id: "t2", description: "fan-out to a list", assertionCode: `a, b, c = Task("a"), Task("b"), Task("c")\n_r = a >> [b, c]\nassert a.downstream == [b, c], f"both b and c run after a, got {[t.name for t in a.downstream]}"\nassert _r == [b, c], "a >> [b, c] returns the list"` },
+          { id: "t2", description: "fan-out to a list", assertionCode: `a, b, c = Task("a"), Task("b"), Task("c")\n_r = a >> [b, c]\nassert a.downstream == [b, c], f"both b and c run after a, each as its own entry, got {[getattr(t, 'name', t) for t in a.downstream]}"\nassert _r == [b, c], "a >> [b, c] returns the list"` },
           { id: "t3", description: "fan-in from a list", assertionCode: `a, b, c = Task("a"), Task("b"), Task("c")\n_r = [a, b] >> c\nassert a.downstream == [c] and b.downstream == [c], "both a and b run before c"\nassert _r is c, "[a, b] >> c returns c"` },
-          { id: "t4", description: "a diamond in one line", assertionCode: `s, x, y, e = Task("s"), Task("x"), Task("y"), Task("e")\ns >> [x, y] >> e\nassert [t.name for t in s.downstream] == ["x", "y"], "s starts x and y"\nassert x.downstream == [e] and y.downstream == [e], "x and y both feed e"` },
+          { id: "t4", description: "a diamond in one line", assertionCode: `s, x, y, e = Task("s"), Task("x"), Task("y"), Task("e")\ns >> [x, y] >> e\nassert s.downstream == [x, y], "s starts x and y, each as its own entry"\nassert x.downstream == [e] and y.downstream == [e], "x and y both feed e"` },
         ],
         hints: ["`__rshift__(self, other)` is called for `self >> other`. Add each target to `self.downstream`, then return `other`.", "`other` may be a single task or a list. Wrap a single task in a list so one loop handles both."],
       },
@@ -426,20 +426,23 @@ b.downstream    # [c]
       {
         kind: "explain",
         title: "What Airflow 3 does by default",
-        body: "This is the biggest change from Airflow 2 in this module.\n\n- **Airflow 2:** a cron string or `timedelta` gave a **data interval** timetable. A run for Monday started on Tuesday 00:00, and its `execution_date` was Monday 00:00.\n- **Airflow 3:** a cron string such as `\"@daily\"` gives a **trigger** timetable (`CronTriggerTimetable`) by default. The run starts **at** the cron time, and `data_interval_start` equals `data_interval_end`. A bare `timedelta` becomes a `DeltaTriggerTimetable` in the same way.\n\nThe setting behind it is `create_cron_data_intervals`: `True` in Airflow 2, `False` in Airflow 3. If your code means \"the day that just ended\", say so with a data interval timetable:\n\n" +
+        body: "This is the biggest change from Airflow 2 in this module.\n\n- **Airflow 2:** a cron string or `timedelta` gave a **data interval** timetable. A run for Monday started on Tuesday 00:00, and its `execution_date` was Monday 00:00.\n- **Airflow 3:** a cron string such as `\"@daily\"` gives a **trigger** timetable (`CronTriggerTimetable`) by default. The run starts **at** the cron time, and `data_interval_start` equals `data_interval_end`. A bare `timedelta` becomes a `DeltaTriggerTimetable` in the same way.\n\nThe settings behind it are `create_cron_data_intervals` and, for a `timedelta`, `create_delta_data_intervals`. Both are `False` by default in Airflow 3. If your code means \"the day that just ended\", say so with a data interval timetable:\n\n" +
           py(`
 import pendulum
 from airflow.sdk import dag, CronDataIntervalTimetable
 
 
 @dag(
-    schedule=CronDataIntervalTimetable("0 0 * * *"),
+    schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
     start_date=pendulum.datetime(2026, 1, 1, tz="UTC"),
     catchup=False,
 )
 def daily_rides(): ...
+
+
+daily_rides()
 `) +
-          "\n\nThree timestamps on every run are worth keeping apart: **`logical_date`** (for both timetable kinds, it is `data_interval_start`), **`data_interval_start`** and **`data_interval_end`**, and **`run_after`**, when the run became eligible to start. For a data interval timetable, `run_after` equals `data_interval_end`.\n\n**Manual runs:** if you trigger a run by hand, do not assume its data interval is built from the `logical_date` you typed in. If you need that date, read `logical_date`.",
+          "\n\n`timezone` is required: it says whose midnight you mean.\n\nFour timestamps on a scheduled run are worth keeping apart: **`data_interval_start`** and **`data_interval_end`**, **`logical_date`** (for both timetables above it equals `data_interval_start`), and **`run_after`**, when the run became eligible to start. For a data interval timetable, `run_after` equals `data_interval_end`.\n\n**Manual runs:** if you trigger a run by hand, do not assume its data interval is built from the `logical_date` you typed in. If you need that date, read `logical_date`. In Airflow 3 a run can also have **no** logical date: a manual run started without one, or a run started by an asset (a later lesson). Then `logical_date`, `ds`, `data_interval_start` and `data_interval_end` are missing from the task context, and `context[\"logical_date\"]` raises a `KeyError`. `run_after` is always there, on the DAG run.",
       },
       {
         kind: "question",
@@ -480,7 +483,7 @@ def daily_rides(): ...
           code: `from airflow.sdk import dag, CronDataIntervalTimetable, CronTriggerTimetable
 
 @dag(
-    schedule=___("0 0 * * *"),
+    schedule=___("0 0 * * *", timezone="UTC"),
     catchup=___,
 )
 def daily_rides(): ...`,
@@ -532,7 +535,7 @@ def data_interval(run_after, timetable):
           "Airflow 3: a cron string is a **trigger** timetable (run at the time, interval start = end). Airflow 2 made a data interval by default.",
           "For \"the day that just ended\" use `CronDataIntervalTimetable`. Its `run_after` is the interval end; `logical_date` is the interval start.",
           "`catchup` is off by default in Airflow 3 (on in Airflow 2). `schedule` defaults to `None`; `schedule_interval` and `execution_date` are gone.",
-          "For a manual run, read `logical_date` and do not assume the interval matches it.",
+          "For a manual run, read `logical_date` and do not assume the interval matches it. Manual and asset-triggered runs may have no logical date or interval at all.",
         ],
       },
     ],
@@ -585,7 +588,7 @@ def data_interval(run_after, timetable):
                     { id: "path", label: "States so far", items: [{ id: "s1", label: "scheduled" }, { id: "s2", label: "queued" }, { id: "s3", label: "running" }, { id: "s4", label: "up_for_retry" }, { id: "s5", label: "running" }] },
                   ],
                 },
-                note: "It waits for `retry_delay`, then runs again. Only when the last try also fails does it become `failed`.",
+                note: "It waits for `retry_delay`, then is scheduled and queued again (not drawn here) and runs. Only when the last try also fails does it become `failed`.",
               },
             ],
           },
@@ -635,7 +638,7 @@ sheet_music()
       {
         kind: "explain",
         title: "Trigger rules",
-        body: "By default a task runs only when **every upstream task succeeded**. That rule is called `all_success`, and it is why a failure turns everything below it into `upstream_failed`. A **trigger rule** changes the condition. The list in the Airflow 3 docs:\n\n| Rule | The task runs when |\n| --- | --- |\n| `all_success` (default) | all upstream tasks succeeded |\n| `all_failed` | all upstream tasks are `failed` or `upstream_failed` |\n| `all_done` | all upstream tasks have finished, in any state |\n| `all_done_min_one_success` | all non-skipped upstream tasks are done and at least one succeeded |\n| `one_success` | at least one upstream task succeeded, without waiting for the rest |\n| `one_failed` | at least one upstream task failed, without waiting for the rest |\n| `none_failed` | no upstream task is `failed` or `upstream_failed` (succeeded or skipped is fine) |\n| `none_failed_min_one_success` | none failed, and at least one succeeded |\n| `none_skipped` | no upstream task is `skipped` |\n| `always` | no dependencies at all: it can run any time |\n\n(The docs also list `all_done_setup_success`, `all_skipped` and `one_done`.) The typical use is a **cleanup** or **notify** task that must run whether the work passed or not:\n\n" +
+        body: "By default a task runs only when **every upstream task succeeded**. That rule is called `all_success`, and it is why a failure turns everything below it into `upstream_failed`. A **trigger rule** changes the condition. The ones you will meet:\n\n| Rule | The task runs when |\n| --- | --- |\n| `all_success` (default) | all upstream tasks succeeded |\n| `all_failed` | all upstream tasks are `failed` or `upstream_failed` |\n| `all_done` | all upstream tasks have finished, in any state |\n| `one_success` | at least one upstream task succeeded, without waiting for the rest |\n| `one_failed` | at least one upstream task failed, without waiting for the rest |\n| `none_failed` | all finished, none `failed` or `upstream_failed` (succeeded or skipped is fine) |\n| `none_failed_min_one_success` | all finished, none failed, and at least one succeeded |\n| `none_skipped` | all finished, none `skipped` |\n| `always` | no dependencies at all: it can run any time |\n\n(The docs also list `all_done_min_one_success`, `all_done_setup_success`, `all_skipped` and `one_done`.) The typical use is a **cleanup** or **notify** task that must run whether the work passed or not:\n\n" +
           py(`
 from airflow.sdk import task, TriggerRule
 

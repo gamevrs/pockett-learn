@@ -8,9 +8,9 @@ type Cell = string | number | boolean | null;
 const row = (id: string, ...cells: Cell[]) => ({ id, cells });
 const table = (id: string, title: string, columns: string[], rows: ReturnType<typeof row>[], sub?: string) => ({ id, title, sub, columns, rows });
 
-/** SQL checks run on SQLite 3.49 (sql.js 1.13) in the browser; the final SELECT must keep its ORDER BY when the task asks for one. */
-const needsOrderBy = (by: string) => `assert(/\\border\\s+by\\b/i.test(result.sql), "End the query with ORDER BY ${by}: only that guarantees the row order");`;
-
+/** SQL checks run on SQLite 3.49 (sql.js 1.13) in the browser; the final SELECT must keep its ORDER BY when the task asks for one (an ORDER BY inside OVER (...) or a sub-query does not count). */
+const needsOrderBy = (by: string) =>
+  `let _q = result.sql.replace(/--.*$/gm, "");\nfor (let p = ""; p !== _q; ) { p = _q; _q = _q.replace(/\\([^()]*\\)/g, " "); }\nassert(/\\border\\s+by\\b/i.test(_q), "End the query with ORDER BY ${by}: only that guarantees the row order");`;
 
 /** Moves the correct option (written first) to position `pos`, and renumbers the feedback to match. */
 type Choice = { type: "choice"; options: string[]; answer: number; feedback?: Record<number, string>; hint?: string };
@@ -235,7 +235,7 @@ ORDER BY r.receipt;
                   ],
                   roles: { found: ["b2", "b3"] },
                 },
-                note: "With a surrogate `key`, each station version is its own row. Trips store the key, so trip 1 still points at Elm St (key 2) and trip 3 at Park Ave (key 3).",
+                note: "With a surrogate `key`, each station gets its own row, even when the code repeats. Trips store the key, so trip 1 still points at Elm St (key 2) and trip 3 at Park Ave (key 3).",
               },
             ],
           },
@@ -281,7 +281,7 @@ ORDER BY r.receipt;
       {
         kind: "question",
         title: "Join on the key",
-        body: "Fill in the join from `trips` to the station version it started at.",
+        body: "Fill in the join from `trips` to the station each trip started at.",
         question: {
           type: "blanks",
           language: "sql",
@@ -290,31 +290,32 @@ ORDER BY r.receipt;
           options: ["key", "code", "station_key", "name"],
           hint: "Trips hold the surrogate key, not the code.",
         },
-        explanation: "`stations.key` is the one-per-version identity and `trips.station_key` stores it, so each trip matches exactly one row.",
+        explanation: "`stations.key` identifies one station row and `trips.station_key` stores it, so each trip matches exactly one row.",
       },
       {
         kind: "code",
         title: "Which station held the code that day?",
         body:
-          "Old trips only stored the code. The station list keeps one row per version, with the dates it was open:\n\n" +
+          "Old trips only stored the code. The station list keeps one row per station, with the dates it was open:\n\n" +
           txt(`
 stations: key | code | name     | opened     | closed
           1   | N3   | Dock 3   | 2026-01-10 | NULL
-          2   | N7   | Elm St   | 2026-01-10 | 2026-04-30
+          2   | N7   | Elm St   | 2026-01-10 | 2026-05-10
           3   | N7   | Park Ave | 2026-05-10 | NULL
 `) + "\n" + txt(`
 trips: trip | code | day
        1    | N7   | 2026-04-02
        2    | N3   | 2026-04-10
        3    | N7   | 2026-05-12
-       4    | N7   | 2026-04-29
+       4    | N7   | 2026-05-09
+       5    | N7   | 2026-05-10
 `) +
           "\nReturn `trip` and `name`: the station that held the trip's code **on the trip's day**. A station is open from `opened` up to but not including `closed` (NULL means still open). One row per trip, ordered by `trip`.",
         language: "sql",
         setup: `CREATE TABLE stations (key INTEGER PRIMARY KEY, code TEXT, name TEXT, opened TEXT, closed TEXT);
 CREATE TABLE trips (trip INTEGER PRIMARY KEY, code TEXT, day TEXT);
-INSERT INTO stations VALUES (1, 'N3', 'Dock 3', '2026-01-10', NULL), (2, 'N7', 'Elm St', '2026-01-10', '2026-04-30'), (3, 'N7', 'Park Ave', '2026-05-10', NULL);
-INSERT INTO trips VALUES (1, 'N7', '2026-04-02'), (2, 'N3', '2026-04-10'), (3, 'N7', '2026-05-12'), (4, 'N7', '2026-04-29');`,
+INSERT INTO stations VALUES (1, 'N3', 'Dock 3', '2026-01-10', NULL), (2, 'N7', 'Elm St', '2026-01-10', '2026-05-10'), (3, 'N7', 'Park Ave', '2026-05-10', NULL);
+INSERT INTO trips VALUES (1, 'N7', '2026-04-02'), (2, 'N3', '2026-04-10'), (3, 'N7', '2026-05-12'), (4, 'N7', '2026-05-09'), (5, 'N7', '2026-05-10');`,
         starter: "SELECT t.trip, s.name\nFROM trips t\nJOIN stations s ON s.code = t.code\nORDER BY t.trip;\n",
         solution: `SELECT t.trip, s.name
 FROM trips t
@@ -325,9 +326,9 @@ JOIN stations s
 ORDER BY t.trip;
 `,
         tests: [
-          { id: "t1", description: "one row per trip", assertionCode: `assertEqual(rows.length, 4, "Expected 4 rows, one per trip. Joining on code alone matches every version of N7: " + rows.length + " rows came back");` },
-          { id: "t2", description: "the right station for each trip", assertionCode: `assertEqual(rows.map((r) => r.name), ["Elm St", "Dock 3", "Park Ave", "Elm St"], "Trips 1 and 4 happened while Elm St held N7 (trip 4 on 29 April, the day before it closed); trip 3 is Park Ave");` },
-          { id: "t3", description: "ordered by trip", assertionCode: `assertEqual(rows.map((r) => r.trip), [1, 2, 3, 4], "Order by trip");` + needsOrderBy("t.trip") },
+          { id: "t1", description: "one row per trip", assertionCode: `assertEqual(rows.length, 5, "Expected 5 rows, one per trip. Joining on code alone matches every station that ever held N7, and comparing with <= closed matches two on the day it changed hands: " + rows.length + " rows came back");` },
+          { id: "t2", description: "the right station for each trip", assertionCode: `assertEqual(rows.map((r) => r.name), ["Elm St", "Dock 3", "Park Ave", "Elm St", "Park Ave"], "Trips 1 and 4 happened while Elm St held N7 (trip 4 on 9 May, the day before it closed). Trip 5 is on 10 May, when Park Ave took the code over");` },
+          { id: "t3", description: "ordered by trip", assertionCode: `assertEqual(rows.map((r) => r.trip), [1, 2, 3, 4, 5], "Order by trip");` + needsOrderBy("t.trip") },
         ],
         hints: ["The code alone matches two rows for N7. Add conditions on the dates to the `ON`.", "Open means `opened <= day` and (`closed IS NULL` or `day < closed`)."],
       },
@@ -335,7 +336,7 @@ ORDER BY t.trip;
         kind: "recap",
         points: [
           "A **natural key** comes from the business (code, email, ISBN). It can be reused, edited, or clash across systems.",
-          "A **surrogate key** is a meaningless number the warehouse assigns. Other tables join on it, so history keeps pointing at the right version.",
+          "A **surrogate key** is a meaningless number the warehouse assigns. Other tables join on it, so history keeps pointing at the right row.",
           "Keep the natural key as a column: it is how new data finds the row it belongs to.",
           "A surrogate key does not prevent duplicates. Decide what makes two rows the same and enforce it.",
         ],
@@ -416,7 +417,7 @@ ORDER BY t.trip;
         kind: "question",
         title: "Storing less",
         body: "40 students signed up for 5 clubs. The flat sheet stores the room on every row. After normalising, how many room values are stored in total?",
-        question: { type: "number", answer: 5, hint: "One per club." },
+        question: { type: "number", answer: 5, hint: "Once each fact has one home, on how many rows does the chess room appear?" },
         explanation: "One room per club: 5, instead of 40 copies. That is the saving, and also the safety: 5 values to keep right instead of 40.",
       },
       {
@@ -427,12 +428,12 @@ ORDER BY t.trip;
           type: "choice",
           options: [
             "It skips joins, and is rebuilt from the source, so it cannot drift",
-            "Third normal form is a mistake that analysts have corrected",
+            "Normalising is a mistake that analysts have corrected",
             "Wide tables are always faster to update",
             "It lets the warehouse edit the room in each row by hand",
           ],
           answer: 0,
-          feedback: { 1: "Normal forms protect writes. They are right for the source; analysis just has different needs.", 2: "Updates are the weak spot of a wide table. That is why it is rebuilt, not edited.", 3: "Hand edits would bring the anomalies back." },
+          feedback: { 1: "Normalising protects writes. It is right for the source; analysis just has different needs.", 2: "Updates are the weak spot of a wide table. That is why it is rebuilt, not edited.", 3: "Hand edits would bring the anomalies back." },
           hint: "Think about who reads the table and who changes it.",
         }, 3),
         explanation: "The flat table is derived, not edited, so the anomalies have no way in. It trades repeated storage for simple, fast reading.",
@@ -526,11 +527,11 @@ ORDER BY m.name;
                   ],
                 },
                 note: "Prices are in the fact table. Genre and weekday are in the dimensions, and the fact only holds their keys.",
-                pick: { prompt: "Which `dim_film` row describes ticket **2**? Tap it.", answer: "f2" },
+                pick: { prompt: "Which `dim_film` row describes ticket **3**? Tap it.", answer: "f1" },
               },
               {
-                tables: { roles: { compare: ["t2"], found: ["f2", "d2"] } },
-                note: "Ticket 2 has `film_key` 2 and `day_key` 2: Pie Wars, a comedy, on Saturday. One lookup per dimension, never a chain.",
+                tables: { roles: { compare: ["t3"], found: ["f1", "d2"] } },
+                note: "Ticket 3 has `film_key` 1 and `day_key` 2: Moon Rover, a scifi film, on Saturday. One lookup per dimension, never a chain.",
               },
               {
                 tables: {
@@ -545,7 +546,7 @@ ORDER BY m.name;
             ],
           },
         },
-        question: { type: "widget", goal: { picked: true }, prompt: "Answer the pick.", hint: "Read ticket 2's `film_key`, then find that key in `dim_film`." },
+        question: { type: "widget", goal: { picked: true }, prompt: "Answer the pick.", hint: "Read ticket 3's `film_key`, then find that key in `dim_film`." },
         explanation: "The fact row stores only keys. Descriptions come from one lookup per dimension, which is why star queries stay simple and fast to write.",
       },
       {

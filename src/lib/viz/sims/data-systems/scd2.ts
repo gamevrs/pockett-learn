@@ -70,7 +70,7 @@ const fail = (error: string): Parsed<never> => ({ ok: false, error });
 const changesInput: VizInput<Change[]> = {
   kind: "string",
   label: "Changes (member:city@day)",
-  help: `2 to ${MAX_CHANGES} changes like ana:Lisbon@1, oldest first, on later days each time (1 to ${MAX_DAY}). At most 3 members. A member's first change is their first row.`,
+  help: `2 to ${MAX_CHANGES} changes like ana:Lisbon@1, oldest first (days 1 to ${MAX_DAY}). One member can change once a day. At most 3 members. A member's first change is their first row.`,
   placeholder: "ana:Lisbon@1, bo:Oslo@3, ana:Porto@9",
   multiline: true,
   default: "ana:Lisbon@1, bo:Oslo@3, ana:Porto@9, cy:Rome@12, bo:Rome@20, ana:Oslo@31",
@@ -99,7 +99,7 @@ const changesInput: VizInput<Change[]> = {
     if (items.length < 2) return fail(items.length === 0 ? "Type at least 2 changes." : "Use at least 2 changes.");
     if (items.length > MAX_CHANGES) return fail(`Use at most ${MAX_CHANGES} changes (you have ${items.length}).`);
     const out: Change[] = [];
-    const now = new Map<string, string>();
+    const now = new Map<string, { city: string; day: number }>();
     let last = 0;
     for (const [i, item] of items.entries()) {
       const m = /^([A-Za-z][A-Za-z0-9]*)\s*:\s*([A-Za-z]+)\s*@\s*(\d+)$/.exec(item);
@@ -108,10 +108,12 @@ const changesInput: VizInput<Change[]> = {
       if (member.length > 5) return fail(`Keep member names to 5 characters (“${member}” is longer).`);
       if (city.length > 8) return fail(`Keep city names to 8 letters (“${city}” is longer).`);
       if (day < 1 || day > MAX_DAY) return fail(`“${item}”: keep the day between 1 and ${MAX_DAY}.`);
-      if (day <= last) return fail(`“${item}”: changes must go in time order, so this day has to be after day ${last}.`);
-      if (now.get(member) === city) return fail(`“${item}”: ${member} already lives in ${city}, so nothing changes.`);
+      if (day < last) return fail(`“${item}”: changes must go in time order, so this day cannot be before day ${last}.`);
+      const known = now.get(member);
+      if (known?.day === day) return fail(`“${item}”: ${member} already changes on day ${day}. With whole days, the first of the two rows would start and end on the same day and never be valid, so keep one change per member per day.`);
+      if (known?.city === city) return fail(`“${item}”: ${member} already lives in ${city}, so nothing changes.`);
       if (!now.has(member) && now.size >= 3) return fail(`Use at most 3 different members (“${member}” is one too many).`);
-      now.set(member, city);
+      now.set(member, { city, day });
       last = day;
       out.push({ id: `c${i + 1}`, member, city, day });
     }
@@ -194,9 +196,15 @@ function runApply(s: ScdState) {
     });
   }
   const members = s.members.length;
+  const most = Math.max(...s.members.map((m) => s.changes.filter((c) => c.member === m).length));
+  const kept = most === 1
+    ? "Nobody moved, so all three hold the same history."
+    : most === 2
+      ? "Nobody moved twice, so type 3 still knows every city too. One more move would push the first city out of `prev`."
+      : "Only type 2 still knows every city a member lived in.";
   frames.push({
     tables: { rows: rowsOf(t, tags) },
-    note: `Done: ${plural(t.t1.length, "row")}, ${plural(t.t2.length, "row")} and ${plural(t.t3.length, "row")}. Only type 2 still knows every city a member lived in.`,
+    note: `Done: ${plural(t.t1.length, "row")}, ${plural(t.t2.length, "row")} and ${plural(t.t3.length, "row")}. ${kept}`,
     line: 8,
   });
   return { frames, tabs: t, members };
@@ -234,15 +242,16 @@ function runAsOf(s: ScdState, member: string, day: number) {
   const r3 = t.t3.find((r) => r.member === member)!;
   const a3 = t3At(r3, day);
   const ok3 = a3 === real;
+  const movesSince = s.changes.filter((c) => c.member === member && c.day > day).length;
   frames.push({
     tables: { roles: ok3 ? { found: [rowId.t3(member)] } : { removed: [rowId.t3(member)] }, badges: { [rowId.t3(member)]: say(a3) } },
-    note: day >= r3.since ? `Type 3: day ${day} is on or after \`since\` ${r3.since}, so it says ${r3.city}. Right.` : `Type 3: day ${day} is before \`since\` ${r3.since}, so it falls back to \`prev\`: ${say(a3)}. ${ok3 ? "That is right, because only one change happened." : `But ${real} was the city then: \`prev\` only remembers one move back.`}`,
+    note: day >= r3.since ? `Type 3: day ${day} is on or after \`since\` ${r3.since}, so it says ${r3.city}. Right.` : `Type 3: day ${day} is before \`since\` ${r3.since}, so it falls back to \`prev\`: ${say(a3)}. ${ok3 ? (movesSince === 1 ? "Right, because only one move happened after that day." : `Right by luck: ${member} moved ${movesSince} times after that day, and lived in ${real} again just before the last move.`) : `But ${real} was the city then: \`prev\` only remembers one move back.`}`,
     line: 4,
   });
   const right = [a1 === real && "type 1", "type 2", ok3 && "type 3"].filter(Boolean) as string[];
   frames.push({
     tables: { roles: { found: [rowId.t2(r2.key)] }, badges: { [rowId.t2(r2.key)]: r2.city } },
-    note: right.length === 3 ? `All three say ${real} here, because no move hides this answer. Pick an earlier day to see them disagree.` : `${real} is correct. Right: ${right.join(" and ")}. Only type 2 is right for every day.`,
+    note: right.length === 3 ? `All three say ${real} here, because ${member} has not moved since. ${s.changes.some((c) => c.member === member && c.day > first.day) ? "Pick an earlier day to see them disagree." : `${member} never moves in this list.`}` : `${real} is correct. Right: ${right.join(" and ")}. Only type 2 is right for every day.`,
     line: 5,
   });
   return { frames, error: undefined, real, right };

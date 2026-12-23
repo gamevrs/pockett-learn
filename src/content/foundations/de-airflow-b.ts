@@ -43,7 +43,7 @@ def station_summary():
 
 station_summary()
 `) +
-          "\n\n`multiple_outputs=True` says the function returns a dictionary that should be split into one XCom per key, so `stats[\"rows\"]` reads just that one. Notice what `extract` returns: a **path**, not the data.",
+          "\n\n`multiple_outputs=True` says the function returns a dictionary whose keys should each be stored as an XCom of their own (next to the whole dictionary), so `stats[\"rows\"]` reads just that one. Notice what `extract` returns: a **path**, not the data.",
       },
       {
         kind: "question",
@@ -65,12 +65,13 @@ station_summary()
                       { id: "x1", cells: ["extract", "return_value", "s3://…/readings.csv"] },
                       { id: "x2", cells: ["summarise", "rows", 118] },
                       { id: "x3", cells: ["summarise", "avg_temp", 11.4] },
+                      { id: "x4", cells: ["summarise", "return_value", "{rows, avg_temp}"] },
                     ],
                   },
-                  roles: { swap: ["x2", "x3"] },
+                  roles: { swap: ["x2", "x3", "x4"] },
                 },
-                note: "`summarise` read x1 through its `path` argument. Its dictionary was split into one row per key.",
-                pick: { prompt: "`publish(stats[\"rows\"], ...)` needs the number of readings. Tap the row it loads.", answer: "x2" },
+                note: "`summarise` read x1 through its `path` argument. Its dictionary was saved as one row per key, plus one row with the whole dictionary.",
+                pick: { prompt: "`publish(stats[\"rows\"], ...)` needs the number of readings. Tap the row that holds **just that number**.", answer: "x2" },
               },
               {
                 tables: { roles: { found: ["x2", "x3"] } },
@@ -80,7 +81,7 @@ station_summary()
           },
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Answer the pick.", hint: "The row is found by the task that made it and the key." },
-        explanation: "An XCom is found by task id and key. With `multiple_outputs=True` each dictionary key becomes its own row, so a downstream task can ask for one key.",
+        explanation: "An XCom is found by task id and key. With `multiple_outputs=True` each dictionary key gets its own row, so a downstream task can ask for one key. The whole dictionary is still there under `return_value`.",
       },
       {
         kind: "question",
@@ -202,7 +203,7 @@ store.pull("summarise", key="rows")    # 118
         tests: [
           { id: "t1", description: "default key", assertionCode: `s = XComStore()\ns.push("extract", "s3://x/readings.csv")\n_r = s.pull("extract")\nassert _r == "s3://x/readings.csv", f"pull should find the value pushed under the default key, got {_r}"\nassert s.pull("other") is None, "a task that pushed nothing gives None"` },
           { id: "t2", description: "keys and tasks are separate", assertionCode: `s = XComStore()\ns.push("a", 1, key="rows")\ns.push("a", 2, key="avg")\ns.push("b", 3, key="rows")\nassert s.pull("a", key="rows") == 1, "task a, key rows"\nassert s.pull("a", key="avg") == 2, "task a, key avg"\nassert s.pull("b", key="rows") == 3, f"task b has its own rows, got {s.pull('b', key='rows')}"` },
-          { id: "t3", description: "multiple outputs", assertionCode: `s = XComStore()\ns.push_result("summarise", {"rows": 118, "avg_temp": 11.4}, multiple_outputs=True)\nassert s.pull("summarise", key="rows") == 118, "each dict key gets its own XCom"\nassert s.pull("summarise", key="avg_temp") == 11.4, "avg_temp too"\ns.push_result("count", {"n": 5})\nassert s.pull("count") == {"n": 5}, "without multiple_outputs the dict is one value"\nassert s.pull("count", key="n") is None, "and its keys are not split out"` },
+          { id: "t3", description: "multiple outputs", assertionCode: `s = XComStore()\ns.push_result("summarise", {"rows": 118, "avg_temp": 11.4}, multiple_outputs=True)\nassert s.pull("summarise", key="rows") == 118, "each dict key gets its own XCom"\nassert s.pull("summarise", key="avg_temp") == 11.4, "avg_temp too"\nassert s.pull("summarise") == {"rows": 118, "avg_temp": 11.4}, "the whole dict is still there under return_value"\ns.push_result("count", {"n": 5})\nassert s.pull("count") == {"n": 5}, "without multiple_outputs the dict is one value"\nassert s.pull("count", key="n") is None, "and its keys are not split out"` },
           { id: "t4", description: "a retry clears every key of the task", assertionCode: `s = XComStore()\ns.push("load", 40, key="done")\ns.push_result("load", {"x": 1}, multiple_outputs=True)\ns.push("other", 7)\ns.clear_task("load")\nassert s.pull("load", key="done") is None and s.pull("load", key="x") is None and s.pull("load") is None, "all of load's XComs are gone"\nassert s.pull("other") == 7, "other tasks keep theirs"` },
         ],
         hints: ["Keep one dict, with the pair `(task_id, key)` as the key.", "`clear_task` has to remove every pair whose task matches: loop over `list(self.rows)` so you can delete while looping."],
@@ -244,7 +245,7 @@ wait_for_prices = FileSensor(
     mode="reschedule",
 )
 `) +
-          "\n\n`poke_interval` is the seconds between checks. It is 60 by default, and `timeout` defaults to **none**, so always set one. `soft_fail=True` marks the sensor `skipped` instead of `failed` on timeout.\n\nThe important setting is `mode`, because a worker slot is scarce.",
+          "\n\n`poke_interval` is the seconds between checks, 60 by default. `timeout` is **7 days** by default (the setting is `default_timeout` in `[sensors]`), a long time to learn that a file is missing, so set your own. `FileSensor` also looks up a **connection**, a named record in Airflow that says where a system is. The default name is `fs_default`, of type *File (path)*, and the sensor fails if nobody has created it. `soft_fail=True` marks the sensor `skipped` instead of `failed` on timeout.\n\nThe important setting is `mode`, because a worker slot is scarce.",
       },
       {
         kind: "question",
@@ -353,7 +354,7 @@ def build_report():
 
 build_report()
 `) +
-          "\n\nWhen `clean` succeeds, Airflow records an **asset event** and `build_report` gets a run. A DAG that lists several assets runs only after **all** of them have been updated at least once since its last run. If one asset is updated three times first, you still get one run. Conditions combine with `&` and `|`: `schedule=(a & b)`, `schedule=(a | (b & c))`.\n\nA shorter form, `@asset(uri=..., schedule=\"@daily\")`, creates the asset, the DAG and the task from one function. An **`AssetWatcher`** can also turn an outside event (a message arriving, for instance) into an asset update.\n\n**Airflow 2 note:** `Dataset`, `DatasetAlias` and friends became `Asset`, `AssetAlias`, `AssetAll` and `AssetAny`.",
+          "\n\nWhen `clean` succeeds, Airflow records an **asset event** and `build_report` gets a run. That run was not started by a clock, so it has **no `logical_date` and no data interval**: reading them from the task context raises a `KeyError`. A DAG that lists several assets runs only after **all** of them have been updated at least once since its last run. If one asset is updated three times first, you still get one run. Conditions combine with `&` and `|`: `schedule=(a & b)`, `schedule=(a | (b & c))`.\n\nA shorter form, `@asset(uri=..., schedule=\"@daily\")`, creates the asset, the DAG and the task from one function. An **`AssetWatcher`** can also turn an outside event (a message arriving, for instance) into an asset update.\n\n**Airflow 2 note:** `Dataset`, `DatasetAlias` and friends became `Asset`, `AssetAlias`, `AssetAll` and `AssetAny`.",
       },
       {
         kind: "question",
@@ -388,7 +389,7 @@ asset_runs(["prices", "fx", "prices", "fx"], {"prices", "fx"})   # [1, 3]
 `,
         tests: [
           { id: "t1", description: "repeats before the last asset still make one run", assertionCode: `_r = asset_runs(["prices", "prices", "fx"], {"prices", "fx"})\nassert _r == [2], f"prices twice then fx is a single run, at event 2: got {_r}"` },
-          { id: "t2", description: "round after round", assertionCode: `_r = asset_runs(["prices", "fx", "prices", "fx", "fx"], {"prices", "fx"})\nassert _r == [1, 3], f"each round needs a fresh update of both: got {_r}"` },
+          { id: "t2", description: "round after round", assertionCode: `_r = asset_runs(["prices", "fx", "prices", "fx", "fx"], {"prices", "fx"})\nassert _r == [1, 3], f"each round needs a fresh update of both: got {_r}"\n_r = asset_runs(["prices", "prices", "fx", "fx"], {"prices", "fx"})\nassert _r == [2], f"the run at event 2 used up both prices updates, so the second fx still waits for a new one: got {_r}"` },
           { id: "t3", description: "other assets are ignored", assertionCode: `_r = asset_runs(["logs", "prices", "logs", "fx"], {"prices", "fx"})\nassert _r == [3], f"only prices and fx count: got {_r}"` },
           { id: "t4", description: "one needed asset: every update runs", assertionCode: `_r = asset_runs(["a", "a", "b"], {"a"})\nassert _r == [0, 1], f"with one needed asset each update is a run: got {_r}"\nassert asset_runs(["fx", "fx", "fx"], {"prices", "fx"}) == [], "prices never arrived"` },
         ],
@@ -397,7 +398,7 @@ asset_runs(["prices", "fx", "prices", "fx"], {"prices", "fx"})   # [1, 3]
       {
         kind: "recap",
         points: [
-          "A **sensor** is a task that checks a condition until it holds or a `timeout` passes. Set a timeout: the default is none.",
+          "A **sensor** is a task that checks a condition until it holds or a `timeout` passes. Set a timeout: the default is 7 days.",
           "`poke` holds a worker slot for the whole wait, `reschedule` only during each check, and a **deferrable** sensor hands the wait to the triggerer.",
           "An **asset** is data a task produces (`outlets=[...]`). A DAG with `schedule=[asset]` runs when it is updated; with several assets it waits for all of them, then runs once.",
           "Airflow 2 `Dataset` became `Asset`. Common sensors moved to `airflow.providers.standard`.",
@@ -418,12 +419,12 @@ asset_runs(["prices", "fx", "prices", "fx"], {"prices", "fx"})   # [1, 3]
       {
         kind: "explain",
         title: "Who does what",
-        body: "A photo-print shop runs hundreds of small jobs a night. Before limits make sense, here are the parts of an Airflow installation:\n\n| Part | Job |\n| --- | --- |\n| **dag processor** | parses the DAG files |\n| **scheduler** | decides which task instances are ready and hands them to the executor |\n| **executor** | the way tasks get to workers. Its logic runs inside the scheduler process |\n| **workers** | run the tasks |\n| **triggerer** | waits for deferred tasks with async code |\n| **API server** | the UI and the API |\n| **metadata database** | the state of every DAG, run and task |\n\nThe **executor** is a setting (`executor` in the `[core]` section; the default is `LocalExecutor`):\n\n- **LocalExecutor** runs tasks from inside the scheduler's own process on one machine: the simplest choice.\n- **CeleryExecutor** puts tasks on a queue, and long-lived workers pull from it.\n- **KubernetesExecutor** starts a container (a pod) for each task.\n\nSince Airflow 2.10 you can configure several executors and pick one per task. Airflow 3 removed the hybrid `LocalKubernetesExecutor` and `CeleryKubernetesExecutor`; use multiple executors instead. In Airflow 3, task code also no longer talks to the metadata database directly.",
+        body: "A photo-print shop runs hundreds of small jobs a night. Before limits make sense, here are the parts of an Airflow installation:\n\n| Part | Job |\n| --- | --- |\n| **dag processor** | parses the DAG files |\n| **scheduler** | decides which task instances are ready and hands them to the executor |\n| **executor** | the way tasks get to workers. Its logic runs inside the scheduler process |\n| **workers** | run the tasks |\n| **triggerer** | waits for deferred tasks with async code |\n| **API server** | the UI and the API |\n| **metadata database** | the state of every DAG, run and task |\n\nThe **executor** is a setting (`executor` in the `[core]` section; the default is `LocalExecutor`):\n\n- **LocalExecutor** runs tasks in processes that the scheduler starts on its own machine: the simplest choice.\n- **CeleryExecutor** puts tasks on a queue, and long-lived workers pull from it.\n- **KubernetesExecutor** starts a container (a pod) for each task.\n\nSince Airflow 2.10 you can configure several executors and pick one per task. Airflow 3 removed the hybrid `LocalKubernetesExecutor` and `CeleryKubernetesExecutor`; use multiple executors instead. In Airflow 3, task code also no longer talks to the metadata database directly.",
       },
       {
         kind: "explain",
         title: "Four limits, one winner",
-        body: "A ready task runs only when **every** limit allows it. These are the main ones, with their default values:\n\n| Limit | Setting | Default |\n| --- | --- | --- |\n| Tasks running at once, everywhere | `parallelism` in `[core]` | 32 |\n| Tasks running at once in one DAG | `max_active_tasks_per_dag` | 16 |\n| Runs of one DAG at once | `max_active_runs_per_dag` | 16 |\n| Slots in the `default_pool` | `default_pool_task_slot_count` | 128 |\n\nA **pool** is a named set of slots that tasks share. A task takes one slot (more with `pool_slots`). Tasks use `default_pool` unless you give them another, which is how you protect a fragile system: a pool `vendor_api` with 3 slots means never more than 3 tasks hit that API together, however many workers you have.\n\n" +
+        body: "A ready task runs only when **every** limit allows it. These are the main ones, with their default values:\n\n| Limit | Setting | Default |\n| --- | --- | --- |\n| Tasks running at once, per scheduler | `parallelism` in `[core]` | 32 |\n| Tasks running at once in one DAG **run** | `max_active_tasks_per_dag` | 16 |\n| Runs of one DAG at once | `max_active_runs_per_dag` | 16 |\n| Slots in the `default_pool` | `default_pool_task_slot_count` | 128 |\n\nMost installations have one scheduler, so `parallelism` is the limit for everything. With two schedulers it is 64.\n\nA **pool** is a named set of slots that tasks share. A task takes one slot (more with `pool_slots`). Tasks use `default_pool` unless you give them another, which is how you protect a fragile system: a pool `vendor_api` with 3 slots means never more than 3 tasks hit that API together, however many workers you have.\n\n" +
           py(`
 from airflow.sdk import task
 
@@ -437,13 +438,13 @@ def fetch_page(page):
       {
         kind: "question",
         title: "Count the slots",
-        body: "A shop has 10 DAGs, each with 20 tasks ready right now. Every task uses the `default_pool` and one slot. The settings are the defaults above, and the workers are not a limit. Find how many tasks run at the same time.",
-        question: { type: "number", answer: 32, hint: "Each DAG is capped at 16, so 10 DAGs could reach 160. What caps the whole installation?" },
-        explanation: "Each DAG may run 16 tasks, so up to 160 could start, and the pool has 128 slots. But `parallelism` allows only 32 task instances at once in the whole installation: **32**. The tightest limit wins.",
+        body: "A shop has one scheduler and 10 DAGs. Each DAG has one run, with 20 tasks ready right now. Every task uses the `default_pool` and one slot. The settings are the defaults above, and the workers are not a limit. Find how many tasks run at the same time.",
+        question: { type: "number", answer: 32, hint: "Work out what each limit would allow on its own, then take the smallest." },
+        explanation: "Each DAG run may run 16 tasks, so up to 160 could start, and the pool has 128 slots. But `parallelism` allows only 32 task instances at once for the one scheduler: **32**. The tightest limit wins.",
       },
       {
         kind: "question",
-        title: "Queued for ever?",
+        title: "Stuck in scheduled",
         body: "Several tasks have been `scheduled` for an hour, workers are idle, and the DAG is not paused. What is the most likely cause?",
         question: {
           type: "choice",
@@ -473,7 +474,7 @@ def fetch_page(page):
       {
         kind: "explain",
         title: "Who goes first",
-        body: "When more tasks are ready than slots are free, **priority** decides. Each task has a `priority_weight` (default 1). The default `weight_rule`, `downstream`, makes a task's effective weight the sum over **all of its downstream descendants**, so a task with a long chain behind it goes before a leaf. Starting the long chain early keeps the whole run short.\n\nThe lab uses the same idea: the ready task with the most tasks downstream starts first (ties go to the one listed first; Airflow does not promise an order for ties). Change `priority_weight` or `weight_rule` (`upstream`, `absolute`) on a task when you know better.",
+        body: "When more tasks are ready than slots are free, **priority** decides. Each task has a `priority_weight` (default 1). The default `weight_rule`, `downstream`, makes a task's effective weight its own weight plus the weights of **all of its downstream descendants**, so a task with a long chain behind it goes before a leaf. Starting the long chain early keeps the whole run short.\n\nThe lab uses the same idea: the ready task with the most tasks downstream starts first (ties go to the one listed first; Airflow does not promise an order for ties). In the lab, ready tasks that find no free worker slot show as `queued`; when a pool or `parallelism` is the limit, Airflow keeps them `scheduled` instead. Change `priority_weight` or `weight_rule` (`upstream`, `absolute`) on a task when you know better.",
       },
       {
         kind: "question",
@@ -516,6 +517,7 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
           { id: "t2", description: "downstream means all descendants", assertionCode: `deps = {"p": ["x"], "q": ["x"], "z": ["y"], "w": ["z"], "v": ["w"]}\n_r = next_tasks(deps, ["x", "y"], 1)\nassert _r == ["y"], f"y has 3 tasks behind it (z, w, v), x only 2: got {_r}"` },
           { id: "t3", description: "ties keep the listing order, and only free slots are filled", assertionCode: `deps = {"m": ["a", "b", "c"]}\n_r = next_tasks(deps, ["c", "a", "b"], 2)\nassert _r == ["c", "a"], f"a, b and c each have 1 task behind them: ties keep the given order, got {_r}"` },
           { id: "t4", description: "no free slot, no start", assertionCode: `_r = next_tasks({"b": ["a"]}, ["a"], 0)\nassert _r == [], f"with no free slot nothing starts: got {_r}"\n_r = next_tasks({}, ["a", "b"], 5)\nassert _r == ["a", "b"], f"fewer ready tasks than slots: all start in order, got {_r}"` },
+          { id: "t5", description: "a task reached by two paths counts once", assertionCode: `deps = {"p": ["x"], "q": ["x"], "end": ["p", "q"], "k": ["y"], "l": ["k"], "m": ["l"]}\n_r = next_tasks(deps, ["y", "x"], 1)\nassert _r == ["y"], f"x has p, q and end behind it (3, end counts once), y has k, l and m (3): a tie, so y, listed first, wins. Got {_r}"` },
         ],
         hints: ["For each ready task, collect every task that waits for it, then for those, and so on (a loop over a `frontier` list).", "`sorted` is stable, so sorting by `-len(below[t])` keeps ties in their original order."],
       },
@@ -523,7 +525,7 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
         kind: "recap",
         points: [
           "The scheduler decides, the **executor** hands tasks to workers (Local, Celery or Kubernetes), and the metadata database holds the state.",
-          "A task runs only when every limit allows it: `parallelism` (32), `max_active_tasks_per_dag` (16), `max_active_runs_per_dag` (16) and its **pool** (`default_pool` has 128 slots).",
+          "A task runs only when every limit allows it: `parallelism` (32 per scheduler), `max_active_tasks_per_dag` (16 per DAG run), `max_active_runs_per_dag` (16) and its **pool** (`default_pool` has 128 slots).",
           "A full pool leaves runnable tasks `scheduled`. Use a small pool to protect a fragile system.",
           "More slots speed a DAG up only to its **critical path**, the longest chain by time.",
           "Priority: `priority_weight` (default 1) with `weight_rule=downstream` favours tasks with long chains behind them.",
@@ -551,7 +553,7 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
       {
         kind: "question",
         title: "What about the runs that exist?",
-        body: "A range may contain days that already ran. `--reprocess-behavior` decides what happens to them: `none` (only missing runs), `failed` (missing and failed ones) or `completed` (every run, finished ones too). A day whose latest run is still running or queued is never started again. Step through a range of five days.",
+        body: "A range may contain days that already ran. `--reprocess-behavior` decides what happens to them: `none` (only missing runs), `failed` (missing and failed ones) or `completed` (every run, finished ones too). A day that already has a run does not get a second one: Airflow clears the old run and runs it again. A day whose latest run is still running or queued is never started again. Step through a range of five days.",
         widget: {
           type: "iv-trace",
           props: {
@@ -576,7 +578,7 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
                   ],
                 },
                 note: "Five days. Day 3 never ran, day 2 failed, day 4 is running right now.",
-                pick: { prompt: "With `--reprocess-behavior none`, which row gets a new run? Tap it.", answer: "r3" },
+                pick: { prompt: "With `--reprocess-behavior none`, which day does the backfill run? Tap it.", answer: "r3" },
               },
               {
                 tables: {
@@ -593,7 +595,7 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
                   roles: { swap: ["r3"] },
                 },
                 note: "`none` fills only the gap. The failed day stays failed, and the running day is left alone.",
-                pick: { prompt: "With `failed`, one more row gets a run. Tap it.", answer: "r2" },
+                pick: { prompt: "With `failed`, the backfill runs one more day. Tap it.", answer: "r2" },
               },
               {
                 tables: {
@@ -606,10 +608,10 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
                       { id: "r5", cells: ["03-05", "success"] },
                     ],
                   },
-                  badges: { r2: "new", r3: "new" },
+                  badges: { r2: "again", r3: "new" },
                   roles: { swap: ["r2", "r3"] },
                 },
-                note: "`failed` adds the failed day to the missing one. Successful days stay as they are.",
+                note: "`failed` adds the failed day to the missing one: its old run is cleared and queued again. Successful days stay as they are.",
               },
             ],
           },
@@ -620,9 +622,9 @@ next_tasks(deps, ["c", "b"], 1)   # ["b"]: d waits for b
       {
         kind: "question",
         title: "Everything again",
-        body: "Use the same five days (03-01 success, 03-02 failed, 03-03 no run, 03-04 running, 03-05 success). Find how many new runs `--reprocess-behavior completed` creates.",
+        body: "Use the same five days (03-01 success, 03-02 failed, 03-03 no run, 03-04 running, 03-05 success). Find how many of these days `--reprocess-behavior completed` runs.",
         question: { type: "number", answer: 4, hint: "It covers missing, failed and successful days, but never one that is still running." },
-        explanation: "03-01, 03-02, 03-03 and 03-05 get a new run: **4**. 03-04 is still running, so no new run is created for it under any behaviour.",
+        explanation: "03-01, 03-02, 03-03 and 03-05: **4**. 03-03 gets its first run and the other three are cleared and run again. 03-04 is still running, so it is left alone under every behaviour.",
       },
       {
         kind: "explain",
@@ -640,7 +642,7 @@ def load_day():
     # delete the rows with start <= ts < end, then insert the day again
     ...
 `) +
-          "\n\nBecause a backfill creates runs by the DAG's schedule, the timetable matters here. With the Airflow 3 default trigger timetable, `data_interval_start` equals `data_interval_end`, so the code above would delete and load nothing. Use a data interval timetable (lesson 3), or compute \"the day before `logical_date`\" on purpose.\n\nAvoid `datetime.now()` and `date.today()` inside tasks: they give today's date in a run meant for March.",
+          "\n\nBecause a backfill creates runs by the DAG's schedule, the timetable matters here. With the Airflow 3 default trigger timetable, `data_interval_start` equals `data_interval_end`, so the code above would delete and load nothing. Use a data interval timetable (lesson 3), or compute \"the day before `logical_date`\" on purpose. A run without a logical date (started by an asset, or by hand without one) has neither key, so `ctx[\"data_interval_start\"]` stops with a `KeyError`: better than loading the wrong day.\n\nAvoid `datetime.now()` and `date.today()` inside tasks: they give today's date in a run meant for March.",
       },
       {
         kind: "question",
@@ -678,7 +680,7 @@ def load_day():
       {
         kind: "code",
         title: "Plan a backfill",
-        body: "Write `plan_backfill(existing, dates, behavior, backwards=False)`. `existing` maps an ISO date to the state of its latest run (`\"success\"`, `\"failed\"`, `\"running\"` or `\"queued\"`); a date missing from it has no run. `dates` is the range in ascending order. Return the dates that get a new run, in order (newest first when `backwards` is true):\n\n- a date whose run is `running` or `queued` never gets one;\n- `\"none\"`: only dates with no run;\n- `\"failed\"`: dates with no run or a failed run;\n- `\"completed\"`: dates with no run, a failed run or a successful one.\n\n" +
+        body: "Write `plan_backfill(existing, dates, behavior, backwards=False)`. `existing` maps an ISO date to the state of its latest run (`\"success\"`, `\"failed\"`, `\"running\"` or `\"queued\"`); a date missing from it has no run. `dates` is the range in ascending order. Return the dates the backfill runs, in order (newest first when `backwards` is true):\n\n- a date whose run is `running` or `queued` is never included;\n- `\"none\"`: only dates with no run;\n- `\"failed\"`: dates with no run or a failed run;\n- `\"completed\"`: dates with no run, a failed run or a successful one.\n\n" +
           py(`
 plan_backfill({"03-02": "failed"}, ["03-01", "03-02"], "failed")   # ["03-01", "03-02"]
 `),

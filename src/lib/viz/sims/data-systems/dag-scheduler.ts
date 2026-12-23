@@ -405,7 +405,7 @@ function viewFrame(s: DagState): VizFrame {
       directed: true,
       badges: Object.fromEntries(s.tasks.map((k) => [k.id, `${k.dur} min`])),
     },
-    note: `${plural(s.tasks.length, "task")}. The longest chain, ${cp.path.join(" > ")}, takes ${cp.minutes} minutes, so no run can be faster.`,
+    note: `${plural(s.tasks.length, "task")}. The longest chain, ${cp.path.join(" > ")}, takes ${cp.minutes} minutes. With the default rule, a run where every task succeeds cannot be faster.`,
   };
 }
 
@@ -439,12 +439,12 @@ export default defineSim<DagState, DagState>({
   category: "data-systems",
   summary: "Watch a scheduler run a task graph on worker slots, with retries, failures and trigger rules.",
   intro:
-    "A **DAG** is a set of tasks with arrows that say what must finish first. Airflow's scheduler looks at the tasks again and again and starts the ones that are allowed to run. Each task needs a **worker slot**, and there are only so many.\n\nThe lanes show time on the horizontal axis, one row per slot. A task starts when its **trigger rule** holds (by default: every upstream task succeeded) and a slot is free. When several are ready at once, the one with the most tasks downstream goes first, which is how Airflow's default priority works.\n\nSet a task to fail and watch **retries**, or the tasks below it turning `upstream_failed`. Switch the rule of the tasks that join two branches and see what changes. Times are whole minutes and invented; the logic is Airflow's.",
+    "A **DAG** is a set of tasks with arrows that say what must finish first. Airflow's scheduler looks at the tasks again and again and starts the ones that are allowed to run. Each task needs a **worker slot**, and there are only so many.\n\nThe lanes show time on the horizontal axis, one row per slot. A task starts when its **trigger rule** holds (by default: every upstream task succeeded) and a slot is free. When several are ready at once, the one with the most tasks downstream goes first, which is how Airflow's default priority works. The others wait as `queued`: handed over, but no worker is free.\n\nSet a task to fail and watch **retries**, or the tasks below it turning `upstream_failed`. Switch the rule of the tasks that join two branches and see what changes. Times are whole minutes and invented; the logic is Airflow's.",
   kind: "algorithm",
   keywords: ["airflow", "dag", "scheduler", "orchestration", "retries", "trigger rule", "critical path", "worker slots", "upstream_failed", "parallelism"],
   complexity: [
-    { label: "Fastest possible run", value: "critical path", note: "The longest chain of tasks by minutes. More slots cannot beat it." },
-    { label: "Slowest run", value: "sum of minutes", note: "With one slot, tasks run one after another." },
+    { label: "Fastest possible run", value: "critical path", note: "The longest chain of tasks by minutes, when every task succeeds and joins wait for all. More slots cannot beat it." },
+    { label: "Slowest run", value: "sum of minutes", note: "With one slot and no retries, tasks run one after another." },
     { label: "Each task", value: "retries + 1 tries", note: "retries=2 allows 3 attempts in all." },
   ],
   input,
@@ -557,7 +557,7 @@ export default defineSim<DagState, DagState>({
           prompt: `${what}. The join task **${j}** waits for both and uses \`trigger_rule="${rule}"\`. What happens to it?`,
           options: shuffled,
           answer: right,
-          explanation: `${why[rule]} A task is only \`skipped\` by branching or an explicit skip, never by a failed upstream task.`,
+          explanation: `${why[rule]} With these rules a failed upstream task never makes the join \`skipped\`: that state comes from branching or an explicit skip.`,
           frame: graphFrame(tasks, (t) => (t.id === j ? "?" : states[t.id === a ? 0 : 1] === "failed" ? "failed" : "success")),
           data: { rule, both },
         };
