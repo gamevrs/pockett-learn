@@ -5,7 +5,8 @@ import { defineSim, type Rng, type VizFrame, type VizQuestion } from "../../type
 /**
  * One partition with three replicas. The leader appends, followers copy when told to, and the high watermark is the
  * offset up to which every in-sync replica has the log (as long as at least min.insync.replicas of them are left).
- * Follows Kafka 4: only a replica from the in-sync set may lead, unless an unclean election is forced.
+ * Follows Kafka 4 without eligible leader replicas: only a replica from the in-sync set may lead, unless an unclean
+ * election is forced. A crash stops the broker's process: its log survives.
  */
 
 const BROKERS = [1, 2, 3];
@@ -129,8 +130,12 @@ function produce(s: ReplicaState, acks: "all" | "1") {
   const add = (status: Status): ReplicaState => ({ ...s, sent: [...s.sent, { n, acks, status }] });
   const mine = { swap: [`s-m${n}`] };
   if (s.leader === null) {
-    const next = add("refused");
-    return { frames: [frame(next, `There is no leader to send m${n} to. The producer keeps trying, then gives up and reports an error (after 2 minutes by default).`, { roles: mine }, 1)], state: next, result: "error: no leader" };
+    // by the time it gives up, the messages it sent earlier and got no answer for have timed out too
+    const old = s.sent.filter((m) => m.status === "waiting").map((m) => m.n);
+    const next = mark(add("refused"), (m) => old.includes(m.n), "refused");
+    const frames = [frame(next, `There is no leader to send m${n} to. The producer keeps trying, then gives up and reports an error (after 2 minutes by default in the Java client).`, { roles: mine }, 1)];
+    if (old.length) frames.push(frame(next, `The time is up for ${names(old)} too: no answer, so an error. But ${old.length === 1 ? "it is" : "they are"} in Broker ${s.isr[0]}'s log and may still show up. An error does not prove that a message was not stored.`, { roles: { swap: old.map((m) => `s-m${m}`) } }, 1));
+    return { frames, state: next, result: "error: no leader" };
   }
   if (acks === "all" && s.isr.length < s.min) {
     const next = add("refused");
@@ -184,7 +189,7 @@ function wait(s: ReplicaState) {
   const slow = s.isr.filter((id) => id !== s.leader && brokerOf(s, id).log.length < end);
   if (!slow.length) return { frames: [frame(s, "30 seconds pass. Every in-sync follower has the leader's whole log, so nothing changes.", {}, 2)], state: s, result: "no change" };
   const cut: ReplicaState = { ...s, isr: s.isr.filter((id) => !slow.includes(id)) };
-  const frames = [frame(cut, `Broker ${list(slow)} ${slow.length === 1 ? "has" : "have"} not caught up for 30 seconds (replica.lag.time.max.ms), so the leader drops ${slow.length === 1 ? "it" : "them"} from the ISR.`, { active: slow.map((id) => `b${id}`) }, 3)];
+  const frames = [frame(cut, `Broker${slow.length === 1 ? "" : "s"} ${list(slow)} ${slow.length === 1 ? "has" : "have"} not caught up for 30 seconds (replica.lag.time.max.ms), so the leader drops ${slow.length === 1 ? "it" : "them"} from the ISR.`, { active: slow.map((id) => `b${id}`) }, 3)];
   const done = settled(cut, 5);
   frames.push(...done.frames);
   if (!done.frames.length && cut.isr.length < cut.min) frames.push(frame(done.next, `${plural(cut.isr.length, "replica")} in sync, but ${cut.min} are required. New messages stay invisible, and acks=all writes are refused.`, {}, 6));
@@ -225,7 +230,7 @@ function crash(s: ReplicaState, id: number) {
   if (!rest.length) {
     const off: ReplicaState = { ...down, leader: null, isr: [id] };
     const others = off.brokers.some((b) => b.up);
-    return { frames: [frame(off, `Broker ${id} was the last replica in sync.${others ? " The others may miss messages, so by default Kafka lets none of them lead." : ""} The partition is offline until Broker ${id} returns.`, { active: [`b${id}`] }, 1)], state: off, result: "offline" };
+    return { frames: [frame(off, `Broker ${id} was the last replica in sync.${others ? " The others are not in sync and may miss messages, so none of them may lead." : ""} The partition is offline until Broker ${id} returns.`, { active: [`b${id}`] }, 1)], state: off, result: "offline" };
   }
   const to = rest[0];
   const out = takeOver(down, to, rest, `Broker ${id}, the leader, crashes. The controller picks Broker ${to} from the ISR as the new leader.`, 2);
@@ -262,6 +267,7 @@ function situation(lens: number[], isr: number[], min: number, status: (n: numbe
 }
 /** The same picture without the high watermark, which would give answers away. */
 const bare = (s: ReplicaState, note: string): VizFrame => ({ lanes: { ...picture(s), markers: [], done: [] }, vars: { "in sync": s.isr.join(", "), "min.insync": s.min }, note });
+const withoutProducer = (f: VizFrame): VizFrame => ({ ...f, lanes: { ...f.lanes!, lanes: f.lanes!.lanes!.filter((l) => l.id !== "sent") } });
 const randomIsr = (rng: Rng, followers: number) => [1, ...rng.shuffle([2, 3]).slice(0, followers)].sort();
 
 export default defineSim<ReplicaState, number[]>({
@@ -270,7 +276,7 @@ export default defineSim<ReplicaState, number[]>({
   category: "data-systems",
   summary: "Three replicas of one partition: acks, the in-sync set, the high watermark, and what a crash loses.",
   intro:
-    "One partition is stored on three **brokers**. One of them, the **leader**, takes every write. The others are **followers**: they copy the leader's log. Real followers copy all the time. Here they copy only when you press **Followers fetch**, so you can crash a broker at the worst moment.\n\nThe top row is the producer's side of the story: what it was **told** about each message. The **ISR** is the set of in-sync replicas. Consumers read only below the **high watermark**, the point up to which every in-sync replica has the log. Greyed messages are above it.\n\nSend with acks=1, then crash the leader before anyone fetches. Then try the same with acks=all.",
+    "One partition is stored on three **brokers**. One of them, the **leader**, takes every write. The others are **followers**: they copy the leader's log. Real followers copy all the time. Here they copy only when you press **Followers fetch**, so you can crash a broker at the worst moment.\n\nThe top row is the producer's side of the story: what it was **told** about each message. The **ISR** is the set of in-sync replicas. Consumers read only below the **high watermark**, the point up to which every in-sync replica has the log. Greyed messages are above it.\n\nA crash here stops a broker but keeps its log. A real power cut can also lose the newest messages that were not on disk yet. The lab also leaves out **eligible leader replicas**, which new clusters have since Kafka 4.1: with a minimum of 2 or 3, they sometimes let a broker outside the ISR lead safely where this lab goes offline.\n\nSend with acks=1, then crash the leader before anyone fetches. Then try the same with acks=all.",
   kind: "structure",
   keywords: ["kafka", "acks", "isr", "min.insync.replicas", "leader election", "high watermark", "durability", "unclean", "failover", "broker"],
   complexity: [
@@ -341,11 +347,11 @@ export default defineSim<ReplicaState, number[]>({
   ],
   code: {
     produce: ["no leader: keep trying, then report an error", "if acks == all and ISR is below min.insync.replicas:", "  refuse the write", "leader appends; acks == all waits", "leader appends; acks == 1 answers now", "when all of the ISR has it: high watermark moves, answer"],
-    fetch: ["for each follower that is up:", "  copy everything after its own log end", "  if it now has the leader's whole log:", "    it is (back) in the ISR", "high watermark = shortest log in the ISR"],
+    fetch: ["for each follower that is up:", "  copy everything after its own log end", "  if it now has the leader's whole log:", "    it is (back) in the ISR", "high watermark = shortest log in a large enough ISR"],
     wait: ["for each follower in the ISR:", "  if it caught up within the last 30 s: keep it", "  else: drop it from the ISR", "if the ISR is large enough:", "  high watermark = shortest log in the ISR", "else: the high watermark stands still"],
-    crash: ["remove the broker from the ISR (unless it is the last)", "if it led: a broker from the ISR leads now", "  messages the new leader lacks are gone", "  unanswered messages are sent again", "high watermark = shortest log in the ISR"],
+    crash: ["remove the broker from the ISR (unless it is the last)", "if it led: a broker from the ISR leads now", "  messages the new leader lacks are gone", "  unanswered messages are sent again", "high watermark = shortest log in a large enough ISR"],
     restart: ["the broker is up again", "no leader and it was the last in sync: it leads", "otherwise: follow the current leader", "  cut off what the leader does not have", "  stay out of the ISR until caught up"],
-    unclean: ["requires unclean.leader.election.enable = true", "any broker that is up may lead", "  messages it lacks are gone, even acknowledged ones", "  unanswered messages are sent again", "high watermark = the new leader's log end"],
+    unclean: ["requires unclean.leader.election.enable = true", "any broker that is up may lead", "  messages it lacks are gone, even acknowledged ones", "  unanswered messages are sent again", "the high watermark moves only if one replica is enough"],
   },
   practice: [
     {
@@ -355,7 +361,7 @@ export default defineSim<ReplicaState, number[]>({
         const end = rng.int(3, 4 + d);
         const isr = randomIsr(rng, d === 1 ? 2 : rng.int(1, 2));
         const lens = [end, rng.int(0, end), rng.int(0, end)];
-        const s = situation(lens, isr, rng.int(1, isr.length), () => "waiting");
+        const s = situation(lens, isr, rng.int(1, isr.length));
         const hw = Math.min(...isr.map((id) => lens[id - 1]));
         const out = BROKERS.filter((id) => !isr.includes(id));
         return {
@@ -363,7 +369,8 @@ export default defineSim<ReplicaState, number[]>({
           prompt: `Broker 1 leads and the ISR is **${isr.join(", ")}**. How many messages can consumers read?`,
           answer: hw,
           explanation: `Consumers read what every in-sync replica has: the shortest log among Brokers ${list(isr)}. The lengths are ${isr.map((id) => `${lens[id - 1]} (Broker ${id})`).join(", ")}, so ${hw}.${out.length ? ` Broker ${out[0]} is not in the ISR and does not count.` : ""}`,
-          frame: bare(s, "Offsets start at 0. The high watermark is hidden."),
+          // without the producer's row: what it was told would give the high watermark away
+          frame: withoutProducer(bare({ ...s, sent: [] }, "Offsets start at 0. The high watermark is hidden.")),
           data: { lens, isr },
         };
       },

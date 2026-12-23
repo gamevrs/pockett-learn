@@ -24,7 +24,7 @@ if (gen.status !== 0) {
 
 const { SIMS, SIM_FILES } = await load("lib/viz/sims/index.gen.ts");
 const { VIZ_CATEGORY_IDS } = await load("lib/viz/categories.ts");
-const { runOp, initFromText, paramOptions, paramDefault, codeKey } = await load("lib/viz/run.ts");
+const { runOp, initFromText, paramOptions, paramDefault, fieldValue, codeKey } = await load("lib/viz/run.ts");
 const { createRng } = await load("lib/viz/rng.ts");
 const { questionProblems, checkPractice, normalizeText } = await load("lib/viz/practice.ts");
 const { checkVizLab, stableJson } = await load("lib/viz/goals.ts");
@@ -72,6 +72,9 @@ if (!only.length) {
     const ok = r.ok && r.value.every((p, i) => r.value.every((q, j) => i === j || Math.hypot(p.x - q.x, (p.y - q.y) * 0.62) >= 9));
     check(W, ok, `points: random points for seed ${s} are spread out`);
   }
+  // a picked option that is gone falls back to the default; one that is still there stays
+  const fileParam = { id: "file", label: "File", kind: "choice", options: (st) => st.map((v) => ({ value: v, label: v })), default: (st) => st[0] };
+  check(W, fieldValue(fileParam, ["f1"], "f2") === "f1" && fieldValue(fileParam, ["f1", "f2"], "f2") === "f2", "fields: a picked option that is gone falls back to the default");
   // frames: null clears a carried-over picture; labels, string edge labels, self-loops and grid roles validate
   const cleared = resolveFrames([{ array: [1, 2], graph: { nodes: [{ id: "a", x: 1, y: 1 }] }, note: "a" }, { array: null, graph: null, note: "b" }, { note: "c" }]);
   check(W, cleared[1].array === undefined && cleared[1].graph === undefined && cleared[2].array === undefined && cleared[0].array?.length === 2, "frames: null clears array and graph from that frame on");
