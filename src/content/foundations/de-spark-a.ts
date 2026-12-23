@@ -18,7 +18,7 @@ export const deSparkLessonsA: ConceptLesson[] = [
       {
         kind: "explain",
         title: "Counting a mountain of ballots",
-        body: "An election has a million paper ballots. One person would need weeks to count them. So an official splits them into boxes and gives one box at a time to each counter in the hall. Every counter writes a small tally. At the end the tallies are added up.\n\n**Apache Spark** works like this hall, for tables that are too big for one computer:\n\n- The **driver** is the official. It runs your program, makes the plan and hands out work. It does not count.\n- The **executors** are the counters: programs on other machines that do the work and keep data in memory.\n- A **partition** is a box: one slice of the rows.\n- A **task** is the job of processing one partition.\n- A **core** is a pair of hands. Each core of an executor works on one task at a time.\n\nUse Spark when the data or the work does not fit on one machine. For a few gigabytes, a single machine with pandas or a database is often simpler and faster.",
+        body: "An election has a million paper ballots. One person would need weeks to count them. So an official splits them into boxes and gives one box at a time to each counter in the hall. Every counter writes a small tally. At the end the tallies are added up.\n\n**Apache Spark** works like this hall, for tables that are too big for one computer:\n\n- The **driver** is the official. It runs your program, makes the plan and hands out work. It does not count.\n- The **executors** are the counters: programs on other machines that do the work and keep data in memory.\n- A **partition** is a box: one slice of the rows.\n- A **task** is the job of processing one partition.\n- A **core** is a pair of hands. Each core of an executor works on one task at a time.\n\nUse Spark when the data or the work does not fit on one machine. For a few gigabytes, a single machine with a database or pandas (Python's library for tables) is often simpler and faster.",
       },
       {
         kind: "explain",
@@ -36,7 +36,7 @@ tally = (ballots
          .count())
 tally.show()
 `) +
-          "\n\n`ballots` is a **DataFrame**: a table with named columns, cut into partitions that live on many machines. Nowhere do you say which machine does what. The driver works that out, and asks a **cluster manager** (Kubernetes, YARN or Spark's own) for the executors.\n\nSpark itself does not run in your browser. In this module you read real PySpark, watch models of what the cluster does, and build the ideas yourself in plain Python.",
+          "\n\n`ballots` is a **DataFrame**: a table with named columns, cut into partitions that live on many machines. (**Parquet**, in the `read` line, is a common file format for big tables.) Nowhere do you say which machine does what. The driver works that out, and asks a **cluster manager** (Kubernetes, YARN or Spark's own) for the executors.\n\nSpark itself does not run in your browser. In this module you read real PySpark, watch models of what the cluster does, and build the ideas yourself in plain Python.",
       },
       {
         kind: "question",
@@ -102,7 +102,7 @@ tally.show()
       {
         kind: "explain",
         title: "Jobs, stages, tasks",
-        body: "Three words come back on every Spark screen:\n\n| Word | What it is | Ballots |\n| --- | --- | --- |\n| **Job** | the work started by one request for a result, like `show()` | \"who won?\" |\n| **Stage** | a part of a job in which tasks need nothing from each other | count each box |\n| **Task** | one stage's work on one partition | count box 17 |\n\nThe ballot count needs two stages. In the first, each task counts its own box. Then all tallies for one candidate must come together, and moving them is called a **shuffle**. In the second stage, tasks add the tallies up. A shuffle always ends one stage and starts another.\n\n**In practice:** today's Spark adjusts its plan while it runs (adaptive query execution, lesson 7). It then submits each shuffle as a job of its own. So one `show()` can appear as two jobs in the Spark UI, and the second lists the first stage as \"skipped\", because its result is already there. That is normal.",
+        body: "Three words come back on every Spark screen:\n\n| Word | What it is | Ballots |\n| --- | --- | --- |\n| **Job** | the work started by one request for a result, like `show()` | \"who won?\" |\n| **Stage** | a part of a job in which tasks need nothing from each other | count each box |\n| **Task** | one stage's work on one partition | count box 17 |\n\nThe ballot count needs two stages. In the first, each task counts its own box. Then all tallies for one candidate must come together, and moving them is called a **shuffle**. In the second stage, tasks add the tallies up. A shuffle always ends one stage and starts another.\n\n**In practice:** today's Spark adjusts its plan while it runs (adaptive query execution, lesson 7). It then submits each shuffle as a job of its own. So one `show()` can appear as two jobs in the **Spark UI**, the web page where you watch Spark work. The second lists the first stage as \"skipped\", because its result is already there. That is normal.",
       },
       {
         kind: "question",
@@ -273,7 +273,7 @@ finish_time([], 4)               # 0
       {
         kind: "question",
         title: "Spot the actions",
-        body: "Which of these are **actions**? Pick all of them.",
+        body: "Which of these are **actions**? Pick all of them. (`F` is the usual short name for PySpark's ready-made functions. `F.col(\"minutes\")` means \"the column `minutes`\".)",
         question: {
           type: "choice",
           options: ["`plays.write.parquet(\"copy/\")`", "`plays.withColumn(\"hours\", F.col(\"minutes\") / 60)`", "`plays.groupBy(\"show\").count()`", "`plays.count()`", "`plays.orderBy(\"minutes\")`"],
@@ -302,7 +302,7 @@ long.write.parquet("long/")
       {
         kind: "explain",
         title: "Why laziness pays",
-        body: "Because Spark sees the whole list before it starts, it can improve it. This part of Spark is the **optimizer**, called Catalyst. For the podcast query it will, for example:\n\n- read only the `show` and `minutes` columns from the files, because no other column is used;\n- filter while reading, so that short plays never travel further;\n- do the filter and the select in one pass over each partition.\n\nYou can look at the plan with `mine.explain()`. That runs nothing. You will learn to read it in lesson 8.\n\n**One exception to know:** some reads do work early. To find out the columns, `spark.read.parquet` opens a file's footer. `spark.read.csv(..., inferSchema=True)` has to read the data to guess the types, right on that line. Give a `schema` yourself and that pass is gone.",
+        body: "Because Spark sees the whole list before it starts, it can improve it. This part of Spark is the **optimizer**, called Catalyst. For the podcast query it will, for example:\n\n- read only the `show` and `minutes` columns from the files, because no other column is used;\n- filter while reading, so that short plays never travel further;\n- do the filter and the select in one pass over each partition.\n\nYou can look at the plan with `mine.explain()`. That runs nothing. You will learn to read it in lesson 8.\n\n**One exception to know:** some reads do work early. To find out the columns, `spark.read.parquet` looks at the end of a file, where Parquet keeps their names and types. `spark.read.csv(..., inferSchema=True)` has to read the data to guess the types, right on that line. Give a `schema` yourself and that pass is gone.",
       },
       {
         kind: "question",
@@ -449,7 +449,7 @@ long.collect()     # [45, 30]
                   items: { m0: [{ id: "r1", label: "art 7", tag: 1 }, { id: "r3", label: "bio 6", tag: 3 }], m2: [{ id: "r8", label: "art 9", tag: 1 }, { id: "r9", label: "bio 8", tag: 3 }] },
                   badges: { r4: "to 0", r6: "to 0" },
                 },
-                note: "Nothing has moved. Now the group by: Spark hashes the subject. Add up the letters, a = 1: **mat** is 13 + 1 + 20 = 34, and 34 % 2 = 0. So mat goes to the new Part 0.",
+                note: "Nothing has moved. Now the group by: Spark **hashes** the subject, which turns it into a number. Here we add up the letters, a = 1: **mat** is 13 + 1 + 20 = 34, and 34 % 2 = 0. So mat goes to the new Part 0.",
                 pick: { prompt: "**art** is 1 + 18 + 20 = 39. Which partition after the shuffle gets all art marks? Tap it.", answer: "s1" },
               },
               {
@@ -478,7 +478,7 @@ long.collect()     # [45, 30]
           },
         },
         question: { type: "widget", goal: { picked: true }, prompt: "Tap the partition that gets the art marks.", hint: "Divide 39 by 2. The remainder is the partition number." },
-        explanation: "The rule is `hash(key) % partitions`. Every machine works it out alone and gets the same answer, so all rows of a key meet without anybody keeping a list. Spark's real hash is a murmur hash, not a sum of letters.",
+        explanation: "The rule is `hash(key) % partitions`. Every machine works it out alone and gets the same answer, so all rows of a key meet without anybody keeping a list. Spark's real hash is a murmur hash, not a sum of letters. For an average it would also send less than these seven rows: the next steps show how.",
       },
       {
         kind: "question",
@@ -926,7 +926,7 @@ scans.join(depots.hint("merge"), "depot")
       {
         kind: "question",
         title: "Which one is cheaper?",
-        body: "Two tables, a number of executors, and a choice. Answer two questions correctly.",
+        body: "Two tables, a number of executors, and a choice. Open the **Practice** tab and answer two questions correctly.",
         widget: { type: "viz-lab", props: { sim: "spark-join", practice: ["cheaper"], task: "Work out both numbers: small × executors, and big + small." } },
         question: { type: "widget", goal: { practiceCorrect: 2 }, prompt: "Get two answers right.", hint: "Broadcast sends the small table once per executor. Sort-merge sends both tables once." },
         explanation: "Counting rows gives the direction, not the exact cost. Spark compares bytes, and a sort-merge join also pays for writing, sorting and reading both sides.",
@@ -1086,12 +1086,12 @@ step2 = (step1
       {
         kind: "explain",
         title: "NULLs, and help from Spark",
-        body: "**Rows without a key.** NULL never equals anything, so a row with a NULL key cannot match in a join. For an inner join, Spark filters those rows out before the shuffle. For a left join they must stay in the result, so all of them are sent to the same partition, for nothing. Split them off, join the rest, and `unionByName` them back. (Spark 4.3 has a setting that spreads them, `spark.sql.shuffle.spreadNullJoinKeys.enabled`. It is off by default.)\n\n**Adaptive execution** can cut a skewed partition by itself. With default settings it does so when all of this is true:\n\n- it is a **join** that was shuffled, not a `groupBy`;\n- the partition is bigger than **256 MB**;\n- and bigger than **5 times the median** partition.\n\nEach piece is then joined with the full matching partition of the other side. So on Spark 3.2 and later, check first whether the skew is already handled before you add salt.",
+        body: "**Rows without a key.** NULL never equals anything, so a row with a NULL key cannot match in a join. For an inner join, Spark filters those rows out before the shuffle. For a left join they must stay in the result, so all of them are sent to the same partition, for nothing. Split them off, join the rest, and `unionByName` them back. (Spark 4.3 has a setting that spreads them, `spark.sql.shuffle.spreadNullJoinKeys.enabled`. It is off by default.)\n\n**Adaptive execution** can cut a skewed partition by itself. With default settings it does so when all of this is true:\n\n- it is a **join** that was shuffled, not a `groupBy`;\n- the partition is bigger than **256 MB**;\n- and bigger than **5 times the median** partition.\n\nEach piece is then joined with the full matching partition of the other side.\n\nSome skew stays even then. In a left join, only the left table can be cut. And Spark leaves the partition whole if cutting it would cost an extra shuffle, as with a `groupBy` on the join key right after the join.\n\nSo on Spark 3.2 and later, check first whether the skew is already handled before you add salt.",
       },
       {
         kind: "question",
         title: "Will Spark split it?",
-        body: "Read the partition sizes and apply the two limits. Answer two questions correctly.",
+        body: "Read the partition sizes and apply the two limits. Open the **Practice** tab and answer two questions correctly.",
         widget: { type: "viz-lab", props: { sim: "data-skew", practice: ["aqe-splits"], task: "Find the median first. Then test: more than 5 × the median, and more than 256 MB?" } },
         question: { type: "widget", goal: { practiceCorrect: 2 }, prompt: "Get two answers right.", hint: "The median is the middle value after sorting. Both limits must be passed." },
         explanation: "The two limits protect small jobs: cutting a 40 MB partition would cost more than it saves. The flip side is that a 250 MB straggler among 20 MB partitions stays as it is, unless you lower the limits.",
@@ -1250,7 +1250,7 @@ salted_average(rows, 2)
           txt(`
 AdaptiveSparkPlan isFinalPlan=false
 `) +
-          "\n\nThat plan is only the first guess. After an action, call `explain()` on the same DataFrame again, or look in the UI, and you get the final one. These words tell you what changed:\n\n| In the final plan | Meaning |\n| --- | --- |\n| `AQEShuffleRead coalesced` | small partitions were merged |\n| `AQEShuffleRead skewed` | a skewed partition was split |\n| `SortMergeJoin(skew=true)` | the join uses those pieces |\n| `BroadcastHashJoin`, but only in the final plan | the join was switched |\n\nOlder books say: \"one action is one job, and there are 200 tasks after each shuffle\". With AQE, one action is often several jobs, with stages marked **skipped**. A small `groupBy` may have a single task after the shuffle. Both are signs that AQE is working.",
+          "\n\nThat plan is only the first guess. The final one is in the SQL tab of the Spark UI, for every query that ran. `df.explain()` shows it too, once `df` itself has run, for example with `df.collect()`. After `df.show()`, `df.count()` or a write it still says `false`: those run a new plan built on top of `df`. These words tell you what changed:\n\n| In the final plan | Meaning |\n| --- | --- |\n| `AQEShuffleRead coalesced` | small partitions were merged |\n| `AQEShuffleRead skewed` | a skewed partition was split |\n| `SortMergeJoin(skew=true)` | the join uses those pieces |\n| `BroadcastHashJoin`, but only in the final plan | the join was switched |\n\nOlder books say: \"one action is one job, and there are 200 tasks after each shuffle\". With AQE, one action is often several jobs, with stages marked **skipped**. A small `groupBy` may have a single task after the shuffle. Both are signs that AQE is working.",
       },
       {
         kind: "question",
@@ -1317,7 +1317,7 @@ merge_partitions(sizes, 64)
           "**AQE** plans again after each shuffle, with measured sizes instead of estimates.",
           "It merges small partitions, switches joins to broadcast, and splits skewed join partitions.",
           "Set the starting number of shuffle partitions high, and let AQE merge.",
-          "`isFinalPlan=false` is a guess. Read the plan again after the action.",
+          "`isFinalPlan=false` is a guess. Look up the final plan in the Spark UI.",
           "With AQE, expect several jobs per action, skipped stages, and fewer than 200 tasks.",
           "It cannot split a hot key in a `groupBy`.",
         ],
