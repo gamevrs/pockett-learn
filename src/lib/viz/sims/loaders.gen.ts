@@ -39,6 +39,8 @@ export const SIM_LOADERS: Record<string, () => Promise<{ default: AnySim }>> = {
   "heap-sort": () => import("./sorting/heap-sort.ts"),
   "incremental-load": () => import("./data-systems/incremental-load.ts"),
   "insertion-sort": () => import("./sorting/insertion-sort.ts"),
+  "kafka-partitions": () => import("./data-systems/kafka-partitions.ts"),
+  "kafka-replication": () => import("./data-systems/kafka-replication.ts"),
   "kmp": () => import("./strings/kmp.ts"),
   "knapsack-01": () => import("./dp-recursion/knapsack-01.ts"),
   "kruskal": () => import("./graphs/kruskal.ts"),

@@ -36,48 +36,50 @@ import sim32 from "./trees/heap.ts";
 import sim33 from "./sorting/heap-sort.ts";
 import sim34 from "./data-systems/incremental-load.ts";
 import sim35 from "./sorting/insertion-sort.ts";
-import sim36 from "./strings/kmp.ts";
-import sim37 from "./dp-recursion/knapsack-01.ts";
-import sim38 from "./graphs/kruskal.ts";
-import sim39 from "./dp-recursion/lcs.ts";
-import sim40 from "./dp-recursion/lis.ts";
-import sim41 from "./complexity/lru-cache.ts";
-import sim42 from "./sorting/lsd-radix-sort.ts";
-import sim43 from "./graphs/max-flow.ts";
-import sim44 from "./sorting/merge-sort.ts";
-import sim45 from "./complexity/np-reductions.ts";
-import sim46 from "./geometry-math/polygon.ts";
-import sim47 from "./graphs/prim.ts";
-import sim48 from "./lists/queue.ts";
-import sim49 from "./sorting/quick-sort.ts";
-import sim50 from "./sorting/quickselect.ts";
-import sim51 from "./strings/rabin-karp.ts";
-import sim52 from "./dp-recursion/recursion-tree.ts";
-import sim53 from "./data-systems/row-vs-column.ts";
-import sim54 from "./graphs/scc.ts";
-import sim55 from "./data-systems/scd2.ts";
-import sim56 from "./ranges/segment-tree.ts";
-import sim57 from "./sorting/selection-sort.ts";
-import sim58 from "./data-systems/sessionize.ts";
-import sim59 from "./sorting/shell-sort.ts";
-import sim60 from "./data-systems/shuffle.ts";
-import sim61 from "./geometry-math/sieve.ts";
-import sim62 from "./lists/singly-linked-list.ts";
-import sim63 from "./trees/skip-list.ts";
-import sim64 from "./trees/splay-tree.ts";
-import sim65 from "./lists/stack.ts";
-import sim66 from "./strings/suffix-array.ts";
-import sim67 from "./data-systems/table-snapshots.ts";
-import sim68 from "./graphs/topological-sort.ts";
-import sim69 from "./trees/trie.ts";
-import sim70 from "./complexity/tsp.ts";
-import sim71 from "./trees/two-four-tree.ts";
-import sim72 from "./graphs/union-find.ts";
-import sim73 from "./complexity/vertex-cover.ts";
-import sim74 from "./strings/z-function.ts";
+import sim36 from "./data-systems/kafka-partitions.ts";
+import sim37 from "./data-systems/kafka-replication.ts";
+import sim38 from "./strings/kmp.ts";
+import sim39 from "./dp-recursion/knapsack-01.ts";
+import sim40 from "./graphs/kruskal.ts";
+import sim41 from "./dp-recursion/lcs.ts";
+import sim42 from "./dp-recursion/lis.ts";
+import sim43 from "./complexity/lru-cache.ts";
+import sim44 from "./sorting/lsd-radix-sort.ts";
+import sim45 from "./graphs/max-flow.ts";
+import sim46 from "./sorting/merge-sort.ts";
+import sim47 from "./complexity/np-reductions.ts";
+import sim48 from "./geometry-math/polygon.ts";
+import sim49 from "./graphs/prim.ts";
+import sim50 from "./lists/queue.ts";
+import sim51 from "./sorting/quick-sort.ts";
+import sim52 from "./sorting/quickselect.ts";
+import sim53 from "./strings/rabin-karp.ts";
+import sim54 from "./dp-recursion/recursion-tree.ts";
+import sim55 from "./data-systems/row-vs-column.ts";
+import sim56 from "./graphs/scc.ts";
+import sim57 from "./data-systems/scd2.ts";
+import sim58 from "./ranges/segment-tree.ts";
+import sim59 from "./sorting/selection-sort.ts";
+import sim60 from "./data-systems/sessionize.ts";
+import sim61 from "./sorting/shell-sort.ts";
+import sim62 from "./data-systems/shuffle.ts";
+import sim63 from "./geometry-math/sieve.ts";
+import sim64 from "./lists/singly-linked-list.ts";
+import sim65 from "./trees/skip-list.ts";
+import sim66 from "./trees/splay-tree.ts";
+import sim67 from "./lists/stack.ts";
+import sim68 from "./strings/suffix-array.ts";
+import sim69 from "./data-systems/table-snapshots.ts";
+import sim70 from "./graphs/topological-sort.ts";
+import sim71 from "./trees/trie.ts";
+import sim72 from "./complexity/tsp.ts";
+import sim73 from "./trees/two-four-tree.ts";
+import sim74 from "./graphs/union-find.ts";
+import sim75 from "./complexity/vertex-cover.ts";
+import sim76 from "./strings/z-function.ts";
 
 /** Every simulator, by slug order. Server and node only: client code loads sims through SIM_LOADERS. */
-export const SIMS: AnySim[] = [sim0, sim1, sim2, sim3, sim4, sim5, sim6, sim7, sim8, sim9, sim10, sim11, sim12, sim13, sim14, sim15, sim16, sim17, sim18, sim19, sim20, sim21, sim22, sim23, sim24, sim25, sim26, sim27, sim28, sim29, sim30, sim31, sim32, sim33, sim34, sim35, sim36, sim37, sim38, sim39, sim40, sim41, sim42, sim43, sim44, sim45, sim46, sim47, sim48, sim49, sim50, sim51, sim52, sim53, sim54, sim55, sim56, sim57, sim58, sim59, sim60, sim61, sim62, sim63, sim64, sim65, sim66, sim67, sim68, sim69, sim70, sim71, sim72, sim73, sim74];
+export const SIMS: AnySim[] = [sim0, sim1, sim2, sim3, sim4, sim5, sim6, sim7, sim8, sim9, sim10, sim11, sim12, sim13, sim14, sim15, sim16, sim17, sim18, sim19, sim20, sim21, sim22, sim23, sim24, sim25, sim26, sim27, sim28, sim29, sim30, sim31, sim32, sim33, sim34, sim35, sim36, sim37, sim38, sim39, sim40, sim41, sim42, sim43, sim44, sim45, sim46, sim47, sim48, sim49, sim50, sim51, sim52, sim53, sim54, sim55, sim56, sim57, sim58, sim59, sim60, sim61, sim62, sim63, sim64, sim65, sim66, sim67, sim68, sim69, sim70, sim71, sim72, sim73, sim74, sim75, sim76];
 
 /** Where each sim lives: slug -> category folder (for the tests' file-name checks). */
 export const SIM_FILES: Record<string, string> = {
@@ -117,6 +119,8 @@ export const SIM_FILES: Record<string, string> = {
   "heap-sort": "sorting/heap-sort.ts",
   "incremental-load": "data-systems/incremental-load.ts",
   "insertion-sort": "sorting/insertion-sort.ts",
+  "kafka-partitions": "data-systems/kafka-partitions.ts",
+  "kafka-replication": "data-systems/kafka-replication.ts",
   "kmp": "strings/kmp.ts",
   "knapsack-01": "dp-recursion/knapsack-01.ts",
   "kruskal": "graphs/kruskal.ts",
