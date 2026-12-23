@@ -265,8 +265,9 @@ store.pull("summarise", key="rows")
         title: "Waiting is a task too",
         body: "A price vendor drops `prices.csv` into a folder some time after midnight, never at the same minute. Your DAG should start the moment the file is there. A **sensor** is a task whose whole job is to check a condition again and again until it is true (then it succeeds) or a **timeout** passes (then it fails).\n\n" +
           py(`
-from airflow.providers.standard \\
-    .sensors.filesystem import FileSensor
+from airflow.providers.standard.sensors.filesystem import (
+    FileSensor,
+)
 
 wait_for_prices = FileSensor(
     task_id="wait_for_prices",
@@ -791,8 +792,9 @@ from airflow.operators.bash import (
 
 # In Airflow 3
 from airflow.sdk import DAG, dag, task
-from airflow.providers.standard \\
-    .operators.bash import BashOperator
+from airflow.providers.standard.operators.bash import (
+    BashOperator,
+)
 `) +
           "\n\nEverything else, as pairs of old and new:\n\n- `schedule_interval=` and `timetable=` become one argument, `schedule=`.\n- A cron string meant \"the day that just ended\". Now a cron string is a **trigger** timetable; use `CronDataIntervalTimetable` for contiguous intervals.\n- `catchup` was on unless set; now it is off unless set.\n- `execution_date`, `next_ds`, `prev_execution_date` and `yesterday_ds` are not in the task context any more; use `logical_date` and the data interval.\n- `xcom_pull()` with no `task_ids` now pulls only from the current task: pass `task_ids`.\n- `Dataset` and `DatasetAlias` became `Asset` and `AssetAlias`.\n- SubDAGs and SLAs are removed: use task groups and assets, and deadline alerts.\n- `airflow dags backfill` became `airflow backfill create`.\n- Tasks using the Airflow database or `/api/v1` get no direct database access; the REST API is `/api/v2`.\n- `LocalKubernetesExecutor` and `CeleryKubernetesExecutor` are removed: configure multiple executors.\n\nMost of these are small edits. The one that changes **what data a run processes** is the timetable, so check that one with a test run first.",
       },

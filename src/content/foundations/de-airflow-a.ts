@@ -206,8 +206,9 @@ overdue_digest()
           py(`
 import pendulum
 from airflow.sdk import DAG
-from airflow.providers.standard \\
-    .operators.bash import BashOperator
+from airflow.providers.standard.operators.bash import (
+    BashOperator,
+)
 
 with DAG(
     dag_id="nightly_backup",
@@ -250,8 +251,9 @@ with DAG(
           type: "blanks",
           language: "python",
           code: `from airflow.___ import dag, task
-from airflow.providers.___ \\
-    .operators.bash import BashOperator`,
+from airflow.providers.___.operators.bash import (
+    BashOperator,
+)`,
           answers: [["sdk"], ["standard"]],
           options: ["sdk", "standard", "core", "decorators", "operators"],
           hint: "The first one is the package for authoring DAGs; the second is the provider that holds the everyday operators.",
@@ -380,8 +382,9 @@ from airflow.operators.bash import (
 # Airflow 3
 from airflow.sdk import DAG
 from airflow.sdk import dag, task
-from airflow.providers.standard \\
-    .operators.bash import BashOperator
+from airflow.providers.standard.operators.bash import (
+    BashOperator,
+)
 `) +
           "\n\nThe rest, as pairs:\n\n- `schedule_interval=\"@daily\"` becomes `schedule=\"@daily\"`. There is one `schedule` argument; `schedule_interval` and `timetable` are gone.\n- `context[\"execution_date\"]` becomes `logical_date`. `execution_date` is no longer in the task context.\n- `catchup` defaulted to on; it now defaults to **off**.\n\nThe next lessons explain the last three. Airflow 3 also removed SubDAGs (use task groups) and SLAs (replaced by deadline alerts), and tasks can no longer open the Airflow database directly.",
       },
