@@ -26,7 +26,7 @@ function inline(text: string, keyBase: string): React.ReactNode[] {
   return out;
 }
 
-type CodeLanguage = "python" | "javascript" | "sql" | "csharp" | "cpp" | "go" | "rust" | "asm" | "shell";
+type CodeLanguage = "python" | "javascript" | "sql" | "csharp" | "cpp" | "go" | "rust" | "asm" | "shell" | "yaml";
 
 const words = (list: string) => new Set(list.split(" "));
 const SYNTAX: Record<CodeLanguage, { keywords: Set<string>; comment: RegExp; caseInsensitive?: boolean }> = {
@@ -69,6 +69,11 @@ const SYNTAX: Record<CodeLanguage, { keywords: Set<string>; comment: RegExp; cas
     keywords: words("ls cd pwd mkdir touch cat echo cp mv rm grep wc sort uniq head tail chmod chown ps kill jobs sleep which export sudo man less find"),
     comment: /#.*$/,
   },
+  // values; the names before a colon are coloured in highlightCode
+  yaml: {
+    keywords: words("true false null yes no on off"),
+    comment: /(?:^|\s)#.*$/,
+  },
 };
 
 /** Maps a fence tag (```js, ~~~sql, …) to a highlighter. */
@@ -80,6 +85,7 @@ function fenceLanguage(tag: string, fallback: CodeLanguage): CodeLanguage | "tex
   if (["js", "javascript", "ts", "typescript"].includes(t)) return "javascript";
   if (["py", "python"].includes(t)) return "python";
   if (t === "sql") return "sql";
+  if (["yaml", "yml"].includes(t)) return "yaml";
   if (["cs", "csharp", "c#", "java", "kotlin"].includes(t)) return "csharp";
   if (["c", "h", "cpp", "c++", "cc"].includes(t)) return "cpp";
   if (t === "go") return "go";
@@ -158,6 +164,7 @@ function highlightCode(body: string, language: CodeLanguage): React.ReactNode[] 
       const kind = interpolationKind(language, tok, body.slice(0, idx));
       out.push(kind ? <span key={key} style={{ color: COLOR.string }}>{interpolatedString(tok, kind, language)}</span> : <span key={key} style={{ color: COLOR.string }}>{tok}</span>);
     } else if (num) out.push(<span key={key} style={{ color: COLOR.number }}>{tok}</span>);
+    else if (language === "yaml" && word && /^\s*:(\s|$)/.test(body.slice(idx + tok.length))) out.push(<span key={key} style={{ color: COLOR.call }}>{tok}</span>);
     else if (kw) out.push(<span key={key} style={{ color: COLOR.keyword }}>{tok}</span>);
     else if (word && /^\s*\(/.test(body.slice(idx + tok.length))) out.push(<span key={key} style={{ color: COLOR.call }}>{tok}</span>);
     else out.push(tok);

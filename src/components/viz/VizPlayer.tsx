@@ -288,7 +288,10 @@ export function VizPlayer({
         <FrameCanvas frame={frame} />
       </div>
       <div className="mt-3 flex min-h-11 items-start rounded-xl border border-line bg-surface-2 px-3.5 py-2.5 text-sm leading-relaxed text-ink-2 [&_code]:font-mono" aria-live="polite" data-viz-note>
-        <InlineProse text={frame.note} />
+        {/* one flex item, so bold or code in a note stays inside its sentence */}
+        <span className="min-w-0">
+          <InlineProse text={frame.note} />
+        </span>
       </div>
       <FrameAside frame={frame} lang={sim.lang ?? "text"} code={false} />
     </section>

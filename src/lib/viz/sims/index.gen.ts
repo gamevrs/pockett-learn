@@ -53,22 +53,23 @@ import sim49 from "./graphs/scc.ts";
 import sim50 from "./ranges/segment-tree.ts";
 import sim51 from "./sorting/selection-sort.ts";
 import sim52 from "./sorting/shell-sort.ts";
-import sim53 from "./geometry-math/sieve.ts";
-import sim54 from "./lists/singly-linked-list.ts";
-import sim55 from "./trees/skip-list.ts";
-import sim56 from "./trees/splay-tree.ts";
-import sim57 from "./lists/stack.ts";
-import sim58 from "./strings/suffix-array.ts";
-import sim59 from "./graphs/topological-sort.ts";
-import sim60 from "./trees/trie.ts";
-import sim61 from "./complexity/tsp.ts";
-import sim62 from "./trees/two-four-tree.ts";
-import sim63 from "./graphs/union-find.ts";
-import sim64 from "./complexity/vertex-cover.ts";
-import sim65 from "./strings/z-function.ts";
+import sim53 from "./data-systems/shuffle.ts";
+import sim54 from "./geometry-math/sieve.ts";
+import sim55 from "./lists/singly-linked-list.ts";
+import sim56 from "./trees/skip-list.ts";
+import sim57 from "./trees/splay-tree.ts";
+import sim58 from "./lists/stack.ts";
+import sim59 from "./strings/suffix-array.ts";
+import sim60 from "./graphs/topological-sort.ts";
+import sim61 from "./trees/trie.ts";
+import sim62 from "./complexity/tsp.ts";
+import sim63 from "./trees/two-four-tree.ts";
+import sim64 from "./graphs/union-find.ts";
+import sim65 from "./complexity/vertex-cover.ts";
+import sim66 from "./strings/z-function.ts";
 
 /** Every simulator, by slug order. Server and node only: client code loads sims through SIM_LOADERS. */
-export const SIMS: AnySim[] = [sim0, sim1, sim2, sim3, sim4, sim5, sim6, sim7, sim8, sim9, sim10, sim11, sim12, sim13, sim14, sim15, sim16, sim17, sim18, sim19, sim20, sim21, sim22, sim23, sim24, sim25, sim26, sim27, sim28, sim29, sim30, sim31, sim32, sim33, sim34, sim35, sim36, sim37, sim38, sim39, sim40, sim41, sim42, sim43, sim44, sim45, sim46, sim47, sim48, sim49, sim50, sim51, sim52, sim53, sim54, sim55, sim56, sim57, sim58, sim59, sim60, sim61, sim62, sim63, sim64, sim65];
+export const SIMS: AnySim[] = [sim0, sim1, sim2, sim3, sim4, sim5, sim6, sim7, sim8, sim9, sim10, sim11, sim12, sim13, sim14, sim15, sim16, sim17, sim18, sim19, sim20, sim21, sim22, sim23, sim24, sim25, sim26, sim27, sim28, sim29, sim30, sim31, sim32, sim33, sim34, sim35, sim36, sim37, sim38, sim39, sim40, sim41, sim42, sim43, sim44, sim45, sim46, sim47, sim48, sim49, sim50, sim51, sim52, sim53, sim54, sim55, sim56, sim57, sim58, sim59, sim60, sim61, sim62, sim63, sim64, sim65, sim66];
 
 /** Where each sim lives: slug -> category folder (for the tests' file-name checks). */
 export const SIM_FILES: Record<string, string> = {
@@ -125,6 +126,7 @@ export const SIM_FILES: Record<string, string> = {
   "segment-tree": "ranges/segment-tree.ts",
   "selection-sort": "sorting/selection-sort.ts",
   "shell-sort": "sorting/shell-sort.ts",
+  "shuffle": "data-systems/shuffle.ts",
   "sieve": "geometry-math/sieve.ts",
   "singly-linked-list": "lists/singly-linked-list.ts",
   "skip-list": "trees/skip-list.ts",

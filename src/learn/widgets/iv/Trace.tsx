@@ -5,15 +5,15 @@ import { Check, ChevronLeft, ChevronRight, RotateCcw, Target } from "lucide-reac
 import type { WidgetProps } from "@/learn/widget";
 import { InlineProse } from "@/components/ui/Prose";
 import { FrameAside, FrameCanvas } from "./FrameView";
-import { checkTrace, pickTarget, resolveFrames, type PickTarget, type TraceProps, type TraceState } from "./model";
+import { checkTrace, nodeLabel, pickNoun, pickTarget, resolveFrames, type PickTarget, type ResolvedFrame, type TraceProps, type TraceState } from "./model";
 
 export { checkTrace };
 
 /**
  * A generic step-through for interview algorithms: an array with pointers and a shaded window, a grid, a tree, a
- * graph, stacks and queues, a variables table and pseudo-code, all driven by frames in the lesson data (see
+ * graph, lanes of blocks, small tables, stacks and queues, a variables table and pseudo-code, all driven by frames in the lesson data (see
  * model.ts). Back / Next (or ← →) move between frames. A frame with a `pick` stops the trace until the learner
- * taps the right cell or node ("predict the next step"); wrong taps are explained inline and can be retried.
+ * taps the right cell, node, lane, block or row ("predict the next step"); wrong taps are explained inline and can be retried.
  */
 export function Trace({ props, onChange, status, revealed }: WidgetProps<TraceProps>) {
   const frames = resolveFrames(props.frames ?? []);
@@ -127,10 +127,10 @@ export function Trace({ props, onChange, status, revealed }: WidgetProps<TracePr
               {solved[at]
                 ? "Right. Press Next to see it happen."
                 : gaveUp
-                  ? `The answer is marked: ${describe(target, answer)}.`
+                  ? `The answer is marked: ${describe(frame, answer)}.`
                   : wrong !== undefined
-                    ? `Not ${describe(target, wrong)}. Look at the note${frame.code?.length ? " and the highlighted line" : ""}, then tap again.`
-                    : `Tap the ${target === "array" ? "cell" : target === "grid" ? "square" : "node"} to answer; Next unlocks once you get it.`}
+                    ? `Not ${describe(frame, wrong)}. Look at the note${frame.code?.length ? " and the highlighted line" : ""}, then tap again.`
+                    : `Tap the ${pickNoun(frame)} to answer; Next unlocks once you get it.`}
             </span>
           </span>
         </div>
@@ -171,9 +171,11 @@ export function Trace({ props, onChange, status, revealed }: WidgetProps<TracePr
   );
 }
 
-function describe(target: string | null, v: number | string | undefined) {
+function describe(frame: ResolvedFrame, v: number | string | undefined) {
   if (v === undefined) return "";
+  const target = pickTarget(frame);
   if (target === "array") return `index ${v}`;
   if (target === "grid") return `square (${v})`;
+  if (target === "lanes" || target === "tables") return nodeLabel(frame, String(v));
   return String(v);
 }

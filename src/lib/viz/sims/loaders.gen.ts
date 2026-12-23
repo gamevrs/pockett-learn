@@ -56,6 +56,7 @@ export const SIM_LOADERS: Record<string, () => Promise<{ default: AnySim }>> = {
   "segment-tree": () => import("./ranges/segment-tree.ts"),
   "selection-sort": () => import("./sorting/selection-sort.ts"),
   "shell-sort": () => import("./sorting/shell-sort.ts"),
+  "shuffle": () => import("./data-systems/shuffle.ts"),
   "sieve": () => import("./geometry-math/sieve.ts"),
   "singly-linked-list": () => import("./lists/singly-linked-list.ts"),
   "skip-list": () => import("./trees/skip-list.ts"),

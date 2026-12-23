@@ -13,7 +13,7 @@ import type { TraceFrame, TraceLang } from "../../learn/widgets/iv/model.ts";
 /** A frame the player shows. Exactly an iv-trace frame: `code` and `line` point at the op's pseudo-code. */
 export type VizFrame = TraceFrame;
 
-export type VizCategoryId = "lists" | "trees" | "hashing" | "sorting" | "strings" | "graphs" | "dp-recursion" | "ranges" | "geometry-math" | "complexity";
+export type VizCategoryId = "lists" | "trees" | "hashing" | "sorting" | "strings" | "graphs" | "dp-recursion" | "ranges" | "geometry-math" | "complexity" | "data-systems";
 
 /** Seeded random numbers (src/lib/viz/rng.ts). */
 export interface Rng {
@@ -33,7 +33,7 @@ export interface Rng {
 
 // ── input ──
 
-export type VizInputKind = "numbers" | "string" | "graph" | "points" | "none";
+export type VizInputKind = "numbers" | "string" | "graph" | "points" | "records" | "none";
 
 export type Parsed<V> = { ok: true; value: V } | { ok: false; error: string };
 
@@ -88,6 +88,15 @@ export interface VizPoint {
   y: number;
 }
 
+/** One keyed record (what recordsInput and eventsInput parse to). */
+export interface VizRecord {
+  /** r1, r2… in the order typed. */
+  id: string;
+  key: string;
+  /** recordsInput: the number after the colon (1 when left out). eventsInput: the time after the @. */
+  value: number;
+}
+
 // ── ops ──
 
 export type VizParamValue = number | string | boolean;
@@ -138,7 +147,7 @@ export type VizQuestionKind = "choice" | "number" | "text" | "pick" | "order";
  *  - number: the number (compared exactly)
  *  - text: the accepted answers; compared case-insensitively, with runs of spaces, commas and semicolons treated as one space
  *    (so "1, 2, 3" matches "1 2 3")
- *  - pick: the array index (number) or the tree/graph node id (string) to tap on `frame`
+ *  - pick: the array index (number), or the id (string) of the tree/graph node, lane, lane block or table row to tap on `frame`
  *  - order: the items in the right order; `options` holds the same items shuffled
  */
 export interface VizQuestion {

@@ -28,8 +28,9 @@ const { runOp, initFromText, paramOptions, paramDefault, codeKey } = await load(
 const { createRng } = await load("lib/viz/rng.ts");
 const { questionProblems, checkPractice, normalizeText } = await load("lib/viz/practice.ts");
 const { checkVizLab, stableJson } = await load("lib/viz/goals.ts");
-const { numbersInput, graphInput, pointsInput } = await load("lib/viz/input.ts");
-const { traceProblems, resolveFrames } = await load("learn/widgets/iv/model.ts");
+const { numbersInput, graphInput, pointsInput, recordsInput, eventsInput, keyHash } = await load("lib/viz/input.ts");
+const { traceProblems, resolveFrames, pickTarget, pickNoun, nodeLabel, tagsFor } = await load("learn/widgets/iv/model.ts");
+const { axisText, axisTicks, blockNumbers, laneGroups, markerSlot, placeBars, tickLabels } = await load("learn/widgets/iv/lanes.ts");
 const { vizLabProblems } = await load("learn/widgets/viz/model.ts");
 const { parseBlanks, blanksProblems, blankIsRight } = await load("learn/blanks.ts");
 
@@ -78,6 +79,74 @@ if (!only.length) {
   check(W, traceProblems({ frames: [{ grid: [[1, 2]], cells: [{ r: 0, c: 0, role: "found" }, { r: 0, c: 1, tone: "done", role: "removed" }], note: "x" }] }).length === 0, "frames: grid cells take roles");
   check(W, traceProblems({ frames: [{ grid: [[1]], cells: [{ r: 0, c: 0 }], note: "x" }, { grid: [[1]], cells: [{ r: 0, c: 0, role: "bogus" }], note: "y" }] }).length === 2, "frames: a cell needs a tone or a known role");
   check(W, traceProblems({ frames: [{ graph: { nodes: [{ id: "a", x: 1, y: 1 }, { id: "a", x: 2, y: 2 }] }, note: "x" }] }).length === 1, "frames: graph node ids must be unique");
+
+  // records and events
+  const rec = recordsInput({ default: "ana:5", maxKeys: 2, maxLen: 4 });
+  const pr = rec.parse("ana:5, bo\nana : 2");
+  check(W, pr.ok && pr.value.length === 3 && pr.value[1].value === 1 && pr.value[2].id === "r3" && pr.value[2].key === "ana", "records: keys, default values and ids parse");
+  for (const text of ["", "ana:5:2", "ana:99", "5:ana", "a, b, c", "a, a, a, a, a", "verylongkey:1", "ana@5"]) check(W, !rec.parse(text).ok, `records: ${JSON.stringify(text)} is rejected`);
+  const ev = eventsInput({ default: "ana@5", max: 30 });
+  check(W, ev.parse("ana@5, bo@30, ana@0").ok && !ev.parse("ana").ok && !ev.parse("ana@31").ok && !ev.parse("ana:5").ok, "events: need a time in range");
+  for (const s of seeds(40)) check(W, rec.parse(rec.random(createRng(s))).ok && ev.parse(ev.random(createRng(s))).ok && recordsInput({ default: "", minLen: 1, maxLen: 1 }).parse(recordsInput({ default: "", minLen: 1, maxLen: 1 }).random(createRng(s))).ok, `records and events: random parses for seed ${s}`);
+  check(W, keyHash("tea") === 26 && keyHash("a1") === 2, "keyHash adds up letter positions");
+  check(W, stableJson(tagsFor(["b", "a", "b", "c", "d", "e", "f", "g"])) === stableJson({ b: 1, a: 2, c: 3, d: 4, e: 5, f: 6, g: undefined }), "tagsFor: first six keys, never a repeat");
+
+  // lanes: carry-over, partial updates, null, picks and problems
+  const block = (id, more = {}) => ({ id, label: id, ...more });
+  const two = [{ id: "p0", label: "P0", items: [block("a"), block("b")] }, { id: "p1", label: "P1", items: [] }];
+  const lf = resolveFrames([{ lanes: { lanes: two, numbered: true, roles: { swap: ["a"] } }, note: "1" }, { note: "2" }, { lanes: { items: { p1: [block("b")], p0: [block("a")] }, active: ["p1"] }, note: "3" }, { lanes: null, note: "4" }, { note: "5" }]);
+  check(W, lf[1].lanes.lanes === two && lf[1].lanes.numbered === true && lf[1].lanes.roles === undefined, "lanes: structure carries over, marks do not");
+  check(W, lf[2].lanes.lanes[1].items[0].id === "b" && lf[2].lanes.lanes[1].label === "P1" && lf[0].lanes.lanes[1].items.length === 0, "lanes: items replaces the blocks of the lanes it names");
+  check(W, lf[3].lanes === undefined && lf[4].lanes === undefined, "lanes: null clears them from that frame on");
+  const ax = resolveFrames([{ lanes: { lanes: [], axis: { from: 0, to: 9 } }, note: "1" }, { lanes: { lanes: two }, note: "2" }, { lanes: { axis: null }, note: "3" }]);
+  check(W, ax[1].lanes.axis?.to === 9 && ax[2].lanes.axis === undefined && ax[2].lanes.lanes.length === 2, "lanes: the axis carries over until null");
+  const laneP = (lanes, pick) => traceProblems({ frames: [{ lanes, note: "x", ...(pick ? { pick: { prompt: "?", answer: pick } } : {}) }] });
+  check(W, laneP({ lanes: two, markers: [{ lane: "p0", at: 2, label: "log end" }, { lane: "p1", at: 0, label: "start" }], badges: { p0: "lag 2", a: "new" }, roles: { found: ["p1"] } }, "p1").length === 0, "lanes: a good frame passes");
+  for (const [why, l, n = 1] of [
+    ["a repeated id", { lanes: [{ id: "p", label: "P", items: [block("p")] }] }],
+    ["a bad tag", { lanes: [{ id: "p", label: "P", items: [block("a", { tag: 7 })] }] }],
+    ["numbers that go down", { lanes: [{ id: "p", label: "P", items: [block("a", { at: 4 }), block("b", { at: 4 })] }] }],
+    ["a length without an axis", { lanes: [{ id: "p", label: "P", items: [block("a", { len: 2 })] }] }],
+    ["a block without a place on the axis", { axis: { from: 0, to: 9 }, lanes: [{ id: "p", label: "P", items: [block("a")] }] }],
+    ["a block past the axis", { axis: { from: 0, to: 9 }, lanes: [{ id: "p", label: "P", items: [block("a", { at: 8, len: 2 })] }] }],
+    ["a marker past the end", { lanes: two, markers: [{ lane: "p0", at: 3, label: "x" }] }],
+    ["a marker without a lane", { lanes: two, markers: [{ at: 1, label: "x" }] }],
+    ["an unlisted group", { lanes: [{ id: "p", label: "P", group: "B", items: [] }], groups: ["A"] }],
+    ["an unknown id in items", { lanes: two, items: { p9: [] } }],
+    ["an unknown role id", { lanes: two, roles: { found: ["zz"] } }],
+    ["a long badge", { lanes: two, badges: { a: "much too long" } }],
+  ]) check(W, laneP(l).length === n, `lanes: ${why} is a problem (${laneP(l)})`);
+  const pf = (answer) => resolveFrames([{ lanes: { lanes: two }, tables: { tables: [{ id: "t", title: "t", columns: ["id"], rows: [{ id: "r1", cells: [7] }] }] }, note: "x", pick: { prompt: "?", answer } }])[0];
+  check(W, pickTarget(pf("p1")) === "lanes" && pickNoun(pf("p1")) === "lane" && pickNoun(pf("a")) === "block" && pickNoun(pf("r1")) === "row" && pickTarget(pf("zz")) === null, "picks: lanes, blocks and rows are told apart");
+  check(W, nodeLabel(pf("a"), "a") === "a (P0)" && nodeLabel(pf("r1"), "r1") === "the row 7", "picks: answers read as words");
+  check(W, stableJson(blockNumbers([block("a", { at: 3 }), block("b"), block("c", { at: 9 })])) === "[3,4,9]" && markerSlot([block("a", { at: 3 }), block("c", { at: 9 })], 5) === 1 && markerSlot([block("a")], 1) === 1, "lanes: numbers and marker places");
+  check(W, laneGroups([{ id: "a", group: "X" }, { id: "b" }, { id: "c", group: "X" }], undefined).length === 2 && laneGroups([], ["A", "B"]).length === 2, "lanes: groups gather their lanes and may be empty");
+  check(W, axisTicks({ from: 0, to: 60 }).map((x) => x[0]).join() === "0,20,40,60" && tickLabels({ from: 0, to: 60, unit: "min" }, 300, 6).at(-1).label === "60 min", "lanes: round ticks, the unit on the last");
+  check(W, axisTicks({ from: 0, to: 30, clock: "23:50" }).map((x) => x[1]).join() === "23:50,00:00,00:10,00:20" && axisText({ from: 0, to: 30, clock: "12:00" }, 22) === "12:22" && axisText({ from: 0, to: 9, unit: "s" }, 4) === "4 s", "lanes: clock axes write times of day");
+  for (const s of seeds(60)) {
+    const rng = createRng(s);
+    const items = Array.from({ length: rng.int(1, 9) }, (_, i) => ({ id: `i${i}`, label: "x".repeat(rng.int(1, 8)), at: rng.int(0, 50), ...(rng.chance(0.6) ? { len: rng.int(1, 10) } : {}) }));
+    const { bars, rows } = placeBars(items, { from: 0, to: 60 }, 280, (it) => it.label.length * 7.3 + 10);
+    const span = (b) => { const w = b.item.label.length * 7.3 + 10; return b.label === "left" ? [b.x - w, b.x + b.w] : b.label === "right" ? [b.x, b.x + b.w + w] : [b.x, b.x + b.w]; };
+    check(W, bars.every((a, i) => a.row < rows && bars.every((b, j) => j <= i || a.row !== b.row || span(a)[1] <= span(b)[0] + 0.51 || span(b)[1] <= span(a)[0] + 0.51)), `lanes: bars and their labels never overlap (seed ${s})`);
+    check(W, bars.every((b) => span(b)[0] >= -5.01 && span(b)[1] <= 285.01), `lanes: bars and their labels stay on the track (seed ${s})`);
+  }
+
+  // tables
+  const tb = (rows, more = {}) => ({ tables: [{ id: "t", title: "orders", columns: ["id", "city"], rows }], ...more });
+  const row = (id, ...cells) => ({ id, cells });
+  const tabP = (tables) => traceProblems({ frames: [{ tables, note: "x" }] });
+  check(W, tabP(tb([row("a", 1, null), row("b", 2, "Oslo")], { struck: ["a"], done: ["b"], cells: [{ row: "a", col: "city", role: "swap" }, { row: "b", col: 0, role: "found" }], badges: { b: "late" }, roles: { swap: ["b"] } })).length === 0, "tables: a good frame passes");
+  const tf = resolveFrames([{ tables: tb([row("a", 1, null)], { struck: ["a"] }), note: "1" }, { tables: { rows: { t: [row("b", 2, "Oslo")] } }, note: "2" }, { note: "3" }, { tables: null, note: "4" }]);
+  check(W, tf[1].tables.tables[0].rows[0].id === "b" && tf[1].tables.tables[0].title === "orders" && tf[1].tables.struck === undefined && tf[2].tables.tables[0].rows[0].id === "b" && tf[3].tables === undefined && tf[0].tables.tables[0].rows[0].id === "a", "tables: rows replaces, structure carries, null clears");
+  for (const [why, x] of [
+    ["a repeated row id", tb([row("a", 1, 2), row("a", 1, 2)])],
+    ["a short row", tb([row("a", 1)])],
+    ["an unknown column", tb([row("a", 1, 2)], { cells: [{ row: "a", col: "town", role: "found" }] })],
+    ["an unknown struck row", tb([], { struck: ["z"] })],
+    ["an unknown table", tb([], { rows: { u: [] } })],
+  ]) check(W, tabP(x).length === 1, `tables: ${why} is a problem (${tabP(x)})`);
+
   check(W, normalizeText(" 1, 2;3  ") === "1 2 3", "practice: text answers normalise separators");
   check(W, checkPractice({ kind: "text", answer: ["a b"], prompt: "?", explanation: "x" }, "A,  B"), "practice: text answers are case-insensitive");
   check(W, checkVizLab({ ran: ["insert"], snapshot: { b: 1, a: [2] }, practiceCorrect: 2 }, { ran: "insert", stateEquals: { a: [2], b: 1 }, practiceCorrect: 2 }), "goals: all keys hold");

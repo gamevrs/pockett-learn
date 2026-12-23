@@ -12,6 +12,7 @@ export const VIZ_CATEGORIES: readonly { id: VizCategoryId; title: string; blurb:
   { id: "ranges", title: "Range queries", blurb: "Prefix sums, segment trees, Fenwick trees and sparse tables." },
   { id: "geometry-math", title: "Geometry and math", blurb: "Convex hulls, sieves, number theory and bit tricks." },
   { id: "complexity", title: "Complexity", blurb: "How running time grows: compare growth rates and count steps." },
+  { id: "data-systems", title: "Data systems", blurb: "How data pipelines, warehouses, Spark and Kafka move and store records." },
 ];
 
 export const VIZ_CATEGORY_IDS: readonly VizCategoryId[] = VIZ_CATEGORIES.map((c) => c.id);

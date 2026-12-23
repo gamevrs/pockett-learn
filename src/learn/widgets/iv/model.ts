@@ -2,13 +2,14 @@
  * Data model of the `iv-trace` widget (a step-through animation of an algorithm), kept free of React so the
  * content validator can check lesson data with it.
  *
- * A trace is a list of frames. Each frame may show an array, a grid, a tree, a graph, stacks/queues, a variables
- * table and pseudo-code, plus a note. The structure (array, grid, tree nodes, graph nodes and edges, stacks, vars,
- * code) carries over from the previous frame when a frame leaves it out, so authors only write what changes;
- * the per-frame marks (pointers, highlight, range, done, cells, active, activeEdges, line, pick) never carry over.
+ * A trace is a list of frames. Each frame may show an array, a grid, a tree, a graph, lanes of blocks, small tables,
+ * stacks/queues, a variables table and pseudo-code, plus a note. The structure (array, grid, tree nodes, graph nodes and
+ * edges, lanes and their blocks, tables and their rows, stacks, vars, code) carries over from the previous frame when a
+ * frame leaves it out, so authors only write what changes; the per-frame marks (pointers, highlight, range, done, cells,
+ * active, activeEdges, roles, badges, markers, struck, line, pick) never carry over.
  *
- * To stop drawing a carried-over picture, set it to null: `array: null` (or `grid`, `tree`, `graph`, `stacks`,
- * `vars: null`) clears it from that frame on, until a later frame sets it again.
+ * To stop drawing a carried-over picture, set it to null: `array: null` (or `grid`, `tree`, `graph`, `lanes`, `tables`,
+ * `stacks`, `vars: null`) clears it from that frame on, until a later frame sets it again.
  */
 
 export type Cell = number | string | null;
@@ -79,6 +80,148 @@ export interface TraceGraph {
   badges?: Record<string, string>;
 }
 
+// ── lanes ──
+
+/** How many categorical colours (`tag`) there are: 1 to TAGS, drawn from the theme's --tag-1 … --tag-6. */
+export const TAGS = 6;
+
+/**
+ * One tag per distinct key, in order of first appearance: tagsFor(["ana", "bo", "ana"]) is { ana: 1, bo: 2 }. Keys after
+ * the sixth get none (a plain block), never a repeated colour. Build it once per run, so a key keeps its colour.
+ */
+export function tagsFor(keys: readonly string[]): Record<string, number | undefined> {
+  const out: Record<string, number | undefined> = {};
+  let next = 1;
+  for (const k of keys) if (!(k in out)) out[k] = next <= TAGS ? next++ : undefined;
+  return out;
+}
+
+/** One block in a lane: a record, a file, a task, an event. */
+export interface LaneItem {
+  /** Unique among every lane and block of the frame. A block that keeps its id glides to its new lane or place. */
+  id: string;
+  /** 1–14 characters. */
+  label: string;
+  /** 1–6: a colour for the block's key or group (see TAGS). It never replaces the label. */
+  tag?: number;
+  /**
+   * With an axis: where the block starts (required). Without one: the block's number in its lane, e.g. a Kafka offset;
+   * by default 0, 1, 2…, and one more than the block before it after a block that sets it.
+   */
+  at?: number;
+  /** With an axis only: how long the block is, in axis units. Left out, the block is a moment (drawn as a dot). */
+  len?: number;
+  /** The id of the block this one is copied or merged from: when it first appears it glides out of that block's place. */
+  from?: string;
+}
+
+/** One horizontal row: a partition, an executor, a consumer, a worker slot. */
+export interface Lane {
+  id: string;
+  /** 1–24 characters. */
+  label: string;
+  /** A second, quieter line: "leader on broker 2". At most 32 characters. */
+  sub?: string;
+  /** The heading this lane sits under ("After shuffle", "Consumer A"). Lanes with the same group are drawn together. */
+  group?: string;
+  items: LaneItem[];
+}
+
+/** A shared scale under the lanes (usually time): blocks sit at `at` and are `len` long. */
+export interface LaneAxis {
+  from: number;
+  to: number;
+  /** Written after the axis' last tick and read out with times: "s", "min". */
+  unit?: string;
+  /** A clock axis in minutes: the time of day at 0, e.g. "12:00". Ticks and read-out times are then written as 12:10. */
+  clock?: string;
+  /** Where the ticks go; a pair gives the text to show: [60, "13:00"]. Default: about five round numbers. */
+  ticks?: (number | [number, string])[];
+}
+
+/**
+ * A named place on a lane. With an axis: a vertical line at `at`, through every lane, or one lane if `lane` is given.
+ * Without: an arrow under block number `at` of `lane`; one past the last block points at the free slot after it (a Kafka
+ * log end), and a number that is gone (compacted away) points at the next block that is left.
+ */
+export interface LaneMarker {
+  lane?: string;
+  at: number;
+  /** 1–18 characters. */
+  label: string;
+}
+
+export interface TraceLanes {
+  // structure: carries over
+  lanes?: Lane[];
+  /** New blocks for some lanes, by lane id; the other lanes keep theirs. Saves repeating `lanes` in every frame. */
+  items?: Record<string, LaneItem[]>;
+  /** The scale. null goes back to plain rows of blocks. */
+  axis?: LaneAxis | null;
+  /** Group headings in order. Only needed to fix the order or to show a group that has no lanes right now. */
+  groups?: string[];
+  /** Draw the groups side by side where there is room (two or three groups, no axis); phones stack them. */
+  columns?: boolean;
+  /** Show each block's number (its offset) above it. Rows of blocks only. */
+  numbered?: boolean;
+  // marks: this frame only. Ids are block ids or lane ids.
+  roles?: Roles<string>;
+  active?: string[];
+  done?: string[];
+  /** A short tag: under a block (at most 8 characters) or beside a lane's name (at most 18), e.g. { p0: "lag 3" }. */
+  badges?: Record<string, string>;
+  markers?: LaneMarker[];
+}
+
+// ── tables ──
+
+export type TableCell = string | number | boolean | null;
+
+export interface TableRow {
+  /** Unique among the rows of every table in the frame. */
+  id: string;
+  /** One cell per column. null is shown as NULL. */
+  cells: TableCell[];
+  /** 1–6: a colour dot for the row's key or group (see TAGS). */
+  tag?: number;
+}
+
+export interface TraceTable {
+  id: string;
+  /** The table's name, 1–28 characters. */
+  title: string;
+  /** A quieter word after the name: "source", "after run 2". At most 32 characters. */
+  sub?: string;
+  /** Column names, at most 7 (6 or fewer read best on a phone). */
+  columns: string[];
+  /** At most 12. */
+  rows: TableRow[];
+}
+
+/** A coloured cell: `col` is the column's name or its index. */
+export interface TableCellMark {
+  row: string;
+  col: string | number;
+  role: Role;
+}
+
+export interface TraceTables {
+  // structure: carries over
+  tables?: TraceTable[];
+  /** New rows for some tables, by table id; the other tables keep theirs. */
+  rows?: Record<string, TableRow[]>;
+  // marks: this frame only
+  /** Colour roles by row id. */
+  roles?: Roles<string>;
+  /** Greyed rows (passed, expired, not looked at). */
+  done?: string[];
+  /** Rows crossed out: deleted or replaced, but still shown so the learner sees what went. */
+  struck?: string[];
+  cells?: TableCellMark[];
+  /** A short tag at the end of a row, at most 10 characters: { r3: "late" }. */
+  badges?: Record<string, string>;
+}
+
 export interface TraceStack {
   label: string;
   items: (number | string)[];
@@ -89,17 +232,17 @@ export interface TraceStack {
 export interface TracePick {
   /** What to tap, e.g. "Where does `mid` land next?". Mini-markdown. */
   prompt: string;
-  /** Array index (number), or a tree node id, graph node id, or grid "r,c" (string). */
+  /** Array index (number), or a tree node id, graph node id, grid "r,c", lane id, lane block id, or table row id (string). */
   answer: number | string;
   /** Which picture to tap when the frame has several; inferred otherwise. */
   on?: PickTarget;
 }
 
-export type PickTarget = "array" | "grid" | "tree" | "graph";
+export type PickTarget = "array" | "grid" | "tree" | "graph" | "lanes" | "tables";
 
 /** How a trace's `code` is highlighted. "text" is plain (pseudo-code). */
-export type TraceLang = "python" | "javascript" | "sql" | "shell" | "text";
-export const TRACE_LANGS: readonly TraceLang[] = ["python", "javascript", "sql", "shell", "text"];
+export type TraceLang = "python" | "javascript" | "sql" | "shell" | "yaml" | "text";
+export const TRACE_LANGS: readonly TraceLang[] = ["python", "javascript", "sql", "shell", "yaml", "text"];
 
 /** One marked grid cell: a tone (the older iv-trace marks) and/or a colour role (as arrays use). The role wins. */
 export interface GridCellMark {
@@ -127,6 +270,10 @@ export interface TraceFrame {
   cells?: GridCellMark[];
   tree?: TraceTree | null;
   graph?: TraceGraph | null;
+  /** Labelled rows of blocks: partitions, executors, consumers, or a time axis with bars and events. */
+  lanes?: TraceLanes | null;
+  /** One or more small named tables with stable rows. */
+  tables?: TraceTables | null;
   stacks?: TraceStack[] | null;
   vars?: Record<string, string | number | boolean | null> | null;
   code?: string[];
@@ -157,16 +304,18 @@ export interface TraceState {
   /** How many picks were answered correctly, out of how many. */
   answered: number;
   picks: number;
-  /** The last thing tapped: an array index, node id or "r,c". */
+  /** The last thing tapped: an array index, "r,c", or the id of a node, lane, block or row. */
   choice?: number | string;
 }
 
 /** A frame with everything carried over filled in (and nulls turned into "not drawn"). */
-export interface ResolvedFrame extends Omit<TraceFrame, "array" | "grid" | "tree" | "graph" | "stacks" | "vars"> {
+export interface ResolvedFrame extends Omit<TraceFrame, "array" | "grid" | "tree" | "graph" | "lanes" | "tables" | "stacks" | "vars"> {
   array?: Cell[];
   grid?: (number | string)[][];
   tree?: TraceTree & { nodes: TreeNode[] };
   graph?: TraceGraph & { nodes: GraphNode[]; edges: GraphEdge[] };
+  lanes?: Omit<TraceLanes, "items" | "axis"> & { lanes: Lane[]; axis?: LaneAxis };
+  tables?: Omit<TraceTables, "rows"> & { tables: TraceTable[] };
   stacks?: TraceStack[];
   vars?: Record<string, string | number | boolean | null>;
 }
@@ -175,7 +324,7 @@ export function resolveFrames(frames: TraceFrame[]): ResolvedFrame[] {
   const out: ResolvedFrame[] = [];
   let prev: ResolvedFrame | null = null;
   for (const f of frames) {
-    const { tree: _tree, graph: _graph, array, grid, stacks, vars, ...rest } = f;
+    const { tree: _tree, graph: _graph, lanes: _lanes, tables: _tables, array, grid, stacks, vars, ...rest } = f;
     const r: ResolvedFrame = rest;
     // undefined carries the previous value over; null clears it
     const carry = <T>(own: T | null | undefined, before: T | undefined): T | undefined => (own === null ? undefined : own === undefined ? before : own);
@@ -203,6 +352,27 @@ export function resolveFrames(frames: TraceFrame[]): ResolvedFrame[] {
         directed: graph.directed ?? prev?.graph?.directed,
       };
     }
+    const lanes = _lanes === null ? undefined : (_lanes ?? (prev?.lanes ? {} : undefined));
+    if (lanes) {
+      const { items, axis, ...own } = lanes;
+      const before = prev?.lanes;
+      const list = own.lanes ?? before?.lanes ?? [];
+      r.lanes = { ...own, lanes: items ? list.map((l) => (items[l.id] ? { ...l, items: items[l.id] } : l)) : list };
+      const scale = carry(axis, before?.axis);
+      if (scale) r.lanes.axis = scale;
+      const groups = own.groups ?? before?.groups;
+      if (groups) r.lanes.groups = groups;
+      for (const k of ["columns", "numbered"] as const) {
+        const v = own[k] ?? before?.[k];
+        if (v !== undefined) r.lanes[k] = v;
+      }
+    }
+    const tables = _tables === null ? undefined : (_tables ?? (prev?.tables ? {} : undefined));
+    if (tables) {
+      const { rows, ...own } = tables;
+      const list = own.tables ?? prev?.tables?.tables ?? [];
+      r.tables = { ...own, tables: rows ? list.map((t) => (rows[t.id] ? { ...t, rows: rows[t.id] } : t)) : list };
+    }
     out.push(r);
     prev = r;
   }
@@ -218,15 +388,54 @@ export function pickTarget(f: ResolvedFrame): PickTarget | null {
   if (f.grid && /^\d+,\d+$/.test(p.answer)) return "grid";
   if (f.tree?.nodes.some((n) => n.id === p.answer)) return "tree";
   if (f.graph?.nodes.some((n) => n.id === p.answer)) return "graph";
+  if (lanePickKind(f)) return "lanes";
+  if (f.tables?.tables.some((t) => t.rows.some((r) => r.id === p.answer))) return "tables";
   return null;
 }
 
-/** What a tree or graph node id reads as on screen (its label), for answers and aria text. */
+/** On lanes, either the lanes or the blocks take taps: whichever kind the pick's answer is. */
+export function lanePickKind(f: ResolvedFrame): "lane" | "item" | null {
+  const id = f.pick?.answer;
+  if (f.lanes?.lanes.some((l) => l.id === id)) return "lane";
+  if (f.lanes?.lanes.some((l) => l.items.some((it) => it.id === id))) return "item";
+  return null;
+}
+
+/** What the learner is asked to tap: "cell", "square", "node", "lane", "block" or "row". */
+export function pickNoun(f: ResolvedFrame): string {
+  switch (pickTarget(f)) {
+    case "array":
+      return "cell";
+    case "grid":
+      return "square";
+    case "lanes":
+      return lanePickKind(f) === "lane" ? "lane" : "block";
+    case "tables":
+      return "row";
+    default:
+      return "node";
+  }
+}
+
+/** A table row in words: "7, Ana, Lisbon" (its first three cells). */
+export const rowText = (r: TableRow) => r.cells.slice(0, 3).map((c) => (c === null ? "NULL" : String(c))).join(", ");
+
+/** What a node, lane, block or table row id reads as on screen (its label), for answers and aria text. */
 export function nodeLabel(f: ResolvedFrame, id: string): string {
   const t = f.tree?.nodes.find((n) => n.id === id);
   if (t) return t.label;
   const g = f.graph?.nodes.find((n) => n.id === id);
-  return g ? (g.label ?? g.id) : id;
+  if (g) return g.label ?? g.id;
+  for (const l of f.lanes?.lanes ?? []) {
+    if (l.id === id) return l.label;
+    const it = l.items.find((x) => x.id === id);
+    if (it) return `${it.label} (${l.label})`;
+  }
+  for (const t of f.tables?.tables ?? []) {
+    const row = t.rows.find((x) => x.id === id);
+    if (row) return `the row ${rowText(row)}`;
+  }
+  return id;
 }
 
 /** Problems with a trace's props, in plain words (empty when it is fine). Used by scripts/validate-content.mjs. */
@@ -281,14 +490,18 @@ export function traceProblems(props: unknown): string[] {
       for (const id of [...(f.graph.active ?? []), ...(f.graph.done ?? [])]) if (!ids.has(id)) problems.push(`${at}: graph marks unknown node "${id}"`);
       problems.push(...markProblems(at, "graph", ids, f.graph.roles, f.graph.badges));
     }
+    if (f.lanes) problems.push(...laneProblems(at, f.lanes, p.frames![i].lanes?.items));
+    if (f.tables) problems.push(...tableProblems(at, f.tables, p.frames![i].tables?.rows));
     if (f.line !== undefined && (!f.code || f.line < 1 || f.line > f.code.length)) problems.push(`${at}: line ${f.line} is not a line of the code`);
     if (f.pick) {
       if (typeof f.pick.prompt !== "string" || !f.pick.prompt.trim()) problems.push(`${at}: pick needs a prompt`);
       const target = pickTarget(f);
-      if (!target) problems.push(`${at}: pick answer ${JSON.stringify(f.pick.answer)} is not an array index, tree node, graph node or grid "r,c" shown in this frame`);
+      if (!target) problems.push(`${at}: pick answer ${JSON.stringify(f.pick.answer)} is not an array index, tree node, graph node, grid "r,c", lane, lane block or table row shown in this frame`);
       else if (target === "array" && !(typeof f.pick.answer === "number" && f.pick.answer >= 0 && f.pick.answer < n)) problems.push(`${at}: pick answer ${f.pick.answer} is outside the array`);
       else if (target === "tree" && !f.tree?.nodes.some((t) => t.id === f.pick?.answer)) problems.push(`${at}: pick answer "${f.pick.answer}" is not a tree node`);
       else if (target === "graph" && !f.graph?.nodes.some((g) => g.id === f.pick?.answer)) problems.push(`${at}: pick answer "${f.pick.answer}" is not a graph node`);
+      else if (target === "lanes" && !lanePickKind(f)) problems.push(`${at}: pick answer "${f.pick.answer}" is not a lane or a block`);
+      else if (target === "tables" && !f.tables?.tables.some((t) => t.rows.some((r) => r.id === f.pick?.answer))) problems.push(`${at}: pick answer "${f.pick.answer}" is not a table row`);
       else if (target === "grid" && !/^\d+,\d+$/.test(String(f.pick.answer))) problems.push(`${at}: grid pick answers are "r,c" strings`);
     }
   });
@@ -300,11 +513,132 @@ function markProblems(at: string, what: string, ids: Set<string>, roles?: Roles<
   const out: string[] = [];
   for (const [role, list] of Object.entries(roles ?? {})) {
     if (!(ROLES as readonly string[]).includes(role)) out.push(`${at}: unknown ${what} role "${role}" (known: ${ROLES.join(", ")})`);
-    for (const id of list ?? []) if (!ids.has(id)) out.push(`${at}: ${what} role ${role} marks unknown node "${id}"`);
+    for (const id of list ?? []) if (!ids.has(id)) out.push(`${at}: ${what} role ${role} marks unknown ${what === "lanes" ? "lane or block" : what === "tables" ? "row" : "node"} "${id}"`);
   }
   for (const [id, text] of Object.entries(badges ?? {})) {
     if (!ids.has(id)) out.push(`${at}: ${what} badge on unknown node "${id}"`);
     if (typeof text !== "string" || text.length > 8) out.push(`${at}: ${what} badge on "${id}" must be a string of at most 8 characters`);
+  }
+  return out;
+}
+
+/** A string of `min` to `max` characters. */
+const textOk = (v: unknown, min: number, max: number) => typeof v === "string" && v.trim().length >= min && v.length <= max;
+const tagOk = (tag: number | undefined) => tag === undefined || (Number.isInteger(tag) && tag >= 1 && tag <= TAGS);
+
+export const MAX_LANES = 12;
+export const MAX_LANE_ITEMS = 16;
+
+function laneProblems(at: string, g: NonNullable<ResolvedFrame["lanes"]>, items?: Record<string, LaneItem[]>): string[] {
+  const out: string[] = [];
+  const bad = (msg: string) => out.push(`${at}: ${msg}`);
+  if (g.lanes.length > MAX_LANES) bad(`${g.lanes.length} lanes is too many to read (at most ${MAX_LANES})`);
+  const laneIds = new Set(g.lanes.map((l) => l.id));
+  for (const id of Object.keys(items ?? {})) if (!laneIds.has(id)) bad(`lanes.items names unknown lane "${id}"`);
+  const ids = new Set<string>();
+  const claim = (id: string, what: string) => {
+    if (typeof id !== "string" || !id) bad(`${what} without an id`);
+    else if (ids.has(id)) bad(`lane and block ids must be unique across the frame ("${id}" repeats)`);
+    ids.add(id);
+  };
+  const axis = g.axis;
+  if (axis) {
+    if (!(Number.isFinite(axis.from) && Number.isFinite(axis.to) && axis.from < axis.to)) bad(`lanes axis must go from a smaller to a larger number`);
+    for (const t of axis.ticks ?? []) {
+      const v = Array.isArray(t) ? t[0] : t;
+      if (!(v >= axis.from && v <= axis.to)) bad(`lanes axis tick ${v} is outside ${axis.from}–${axis.to}`);
+    }
+    if (axis.clock !== undefined && !/^([01]\d|2[0-3]):[0-5]\d$/.test(axis.clock)) bad(`lanes axis clock must be a time like "09:30" (got ${JSON.stringify(axis.clock)})`);
+    if (axis.clock !== undefined && axis.unit) bad("lanes axis: a clock axis needs no unit");
+    if (g.columns) bad("lanes: columns do not work with an axis");
+    if (g.numbered) bad("lanes: numbered does not work with an axis");
+  }
+  for (const l of g.lanes) {
+    claim(l.id, "a lane");
+    if (!textOk(l.label, 1, 24)) bad(`lane "${l.id}" needs a label of 1–24 characters`);
+    if (l.sub !== undefined && !textOk(l.sub, 1, 32)) bad(`lane "${l.id}" sub must be 1–32 characters`);
+    if (g.groups && (l.group === undefined || !g.groups.includes(l.group))) bad(`lane "${l.id}" must be in one of the listed groups (${g.groups.join(", ")})`);
+    if (l.items.length > MAX_LANE_ITEMS) bad(`lane "${l.id}" has ${l.items.length} blocks (at most ${MAX_LANE_ITEMS})`);
+    let last = -Infinity;
+    for (const it of l.items) {
+      claim(it.id, `a block in lane "${l.id}"`);
+      if (!textOk(it.label, 1, 14)) bad(`block "${it.id}" needs a label of 1–14 characters`);
+      if (!tagOk(it.tag)) bad(`block "${it.id}" tag must be a whole number from 1 to ${TAGS}`);
+      if (axis) {
+        if (typeof it.at !== "number") bad(`block "${it.id}" needs \`at\` (the lanes have an axis)`);
+        else if (it.at < axis.from || it.at + (it.len ?? 0) > axis.to) bad(`block "${it.id}" (${it.at}${it.len ? ` to ${it.at + it.len}` : ""}) is outside the axis ${axis.from}–${axis.to}`);
+        if (it.len !== undefined && !(it.len > 0)) bad(`block "${it.id}" len must be more than 0 (leave it out for a moment in time)`);
+      } else {
+        if (it.len !== undefined) bad(`block "${it.id}" has a len but the lanes have no axis`);
+        if (it.at !== undefined && (!Number.isInteger(it.at) || it.at < 0)) bad(`block "${it.id}" number \`at\` must be a whole number from 0`);
+        const n: number = it.at ?? (last === -Infinity ? 0 : last + 1);
+        if (n <= last) bad(`block "${it.id}" is number ${n}, but blocks in a lane must go up (the one before is ${last})`);
+        last = n;
+      }
+    }
+  }
+  if (g.groups && new Set(g.groups).size !== g.groups.length) bad("lanes: groups must be different");
+  if (g.columns && new Set(g.groups ?? g.lanes.map((l) => l.group)).size < 2) bad("lanes: columns need at least two groups");
+  for (const m of g.markers ?? []) {
+    if (!textOk(m.label, 1, 18)) bad(`lane marker at ${m.at} needs a label of 1–18 characters`);
+    const lane = g.lanes.find((l) => l.id === m.lane);
+    if (m.lane !== undefined && !lane) bad(`lane marker "${m.label}" is on unknown lane "${m.lane}"`);
+    else if (axis) {
+      if (!(m.at >= axis.from && m.at <= axis.to)) bad(`lane marker "${m.label}" at ${m.at} is outside the axis ${axis.from}–${axis.to}`);
+    } else if (!lane) bad(`lane marker "${m.label}" needs a \`lane\` (only an axis has lines through every lane)`);
+    else {
+      let n = -1;
+      for (const it of lane.items) n = it.at ?? n + 1;
+      if (!Number.isInteger(m.at) || m.at < 0 || (lane.items.length > 0 && m.at > n + 1)) bad(`lane marker "${m.label}" at ${m.at} is past the end of lane "${lane.id}" (its next free number is ${n + 1})`);
+    }
+  }
+  for (const id of [...(g.active ?? []), ...(g.done ?? [])]) if (!ids.has(id)) bad(`lanes mark unknown lane or block "${id}"`);
+  out.push(...markProblems(at, "lanes", ids, g.roles));
+  for (const [id, text] of Object.entries(g.badges ?? {})) {
+    if (!ids.has(id)) bad(`lanes badge on unknown lane or block "${id}"`);
+    const max = laneIds.has(id) ? 18 : 8;
+    if (!textOk(text, 1, max)) bad(`lanes badge on "${id}" must be a string of at most ${max} characters`);
+  }
+  return out;
+}
+
+export const MAX_COLUMNS = 7;
+export const MAX_ROWS = 12;
+
+function tableProblems(at: string, g: NonNullable<ResolvedFrame["tables"]>, rows?: Record<string, TableRow[]>): string[] {
+  const out: string[] = [];
+  const bad = (msg: string) => out.push(`${at}: ${msg}`);
+  const tableIds = new Set(g.tables.map((t) => t.id));
+  if (tableIds.size !== g.tables.length) bad("table ids must be unique");
+  for (const id of Object.keys(rows ?? {})) if (!tableIds.has(id)) bad(`tables.rows names unknown table "${id}"`);
+  const ids = new Set<string>();
+  for (const t of g.tables) {
+    if (!textOk(t.title, 1, 28)) bad(`table "${t.id}" needs a title of 1–28 characters`);
+    if (t.sub !== undefined && !textOk(t.sub, 1, 32)) bad(`table "${t.id}" sub must be 1–32 characters`);
+    if (t.columns.length < 1 || t.columns.length > MAX_COLUMNS) bad(`table "${t.id}" has ${t.columns.length} columns (1 to ${MAX_COLUMNS})`);
+    if (t.columns.some((c) => !textOk(c, 1, 16)) || new Set(t.columns).size !== t.columns.length) bad(`table "${t.id}" columns need different names of 1–16 characters`);
+    if (t.rows.length > MAX_ROWS) bad(`table "${t.id}" has ${t.rows.length} rows (at most ${MAX_ROWS})`);
+    for (const r of t.rows) {
+      if (typeof r.id !== "string" || !r.id) bad(`a row of table "${t.id}" has no id`);
+      else if (ids.has(r.id)) bad(`table row ids must be unique across every table of the frame ("${r.id}" repeats)`);
+      ids.add(r.id);
+      if (r.cells.length !== t.columns.length) bad(`row "${r.id}" has ${r.cells.length} cells for ${t.columns.length} columns`);
+      if (r.cells.some((c) => c !== null && !["string", "number", "boolean"].includes(typeof c))) bad(`row "${r.id}" cells must be text, numbers, true/false or null`);
+      if (r.cells.some((c) => typeof c === "string" && c.length > 24)) bad(`row "${r.id}" has a cell over 24 characters`);
+      if (!tagOk(r.tag)) bad(`row "${r.id}" tag must be a whole number from 1 to ${TAGS}`);
+    }
+  }
+  for (const id of [...(g.done ?? []), ...(g.struck ?? [])]) if (!ids.has(id)) bad(`tables mark unknown row "${id}"`);
+  for (const c of g.cells ?? []) {
+    const t = g.tables.find((x) => x.rows.some((r) => r.id === c.row));
+    if (!t) bad(`tables cell mark on unknown row "${c.row}"`);
+    else if (typeof c.col === "number" ? !(Number.isInteger(c.col) && c.col >= 0 && c.col < t.columns.length) : !t.columns.includes(c.col)) bad(`table "${t.id}" has no column ${JSON.stringify(c.col)}`);
+    if (!(ROLES as readonly string[]).includes(c.role)) bad(`unknown cell role "${c.role}" (known: ${ROLES.join(", ")})`);
+  }
+  out.push(...markProblems(at, "tables", ids, g.roles));
+  for (const [id, text] of Object.entries(g.badges ?? {})) {
+    if (!ids.has(id)) bad(`tables badge on unknown row "${id}"`);
+    if (!textOk(text, 1, 10)) bad(`tables badge on "${id}" must be a string of at most 10 characters`);
   }
   return out;
 }
