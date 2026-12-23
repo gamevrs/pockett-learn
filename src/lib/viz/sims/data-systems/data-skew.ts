@@ -246,8 +246,8 @@ const op = (id: "plain" | "salt" | "aqe", label: string): VizOp<DataSkewState> =
 });
 
 /** Partition sizes for a question: mostly even, one of them big. */
-function questionSizes(rng: Rng, n: number, hot: number): number[] {
-  const sizes = Array.from({ length: n }, () => 10 * rng.int(4, 12));
+function questionSizes(rng: Rng, n: number, hot: number, lo = 4, hi = 12): number[] {
+  const sizes = Array.from({ length: n }, () => 10 * rng.int(lo, hi));
   sizes[rng.int(0, n - 1)] = hot;
   return sizes;
 }
@@ -302,7 +302,8 @@ export default defineSim<DataSkewState, VizRecord[]>({
       label: "Would AQE split it",
       generate(rng, d): VizQuestion {
         const n = d === 3 ? 6 : 5;
-        const sizes = questionSizes(rng, n, 10 * rng.pick(d === 1 ? [15, 20, 70, 80] : [22, 25, 28, 30, 38, 45, 60, 70]));
+        // the straggler that AQE leaves alone, far above the median but under 256 MB, needs small neighbours
+        const sizes = rng.chance(0.3) ? questionSizes(rng, n, 10 * rng.int(18, 25), 1, 3) : questionSizes(rng, n, 10 * rng.pick(d === 1 ? [15, 20, 70, 80] : [22, 25, 28, 30, 38, 45, 60, 70]));
         const biggest = Math.max(...sizes);
         const mid = median(sizes);
         const overFactor = biggest > FACTOR * mid;

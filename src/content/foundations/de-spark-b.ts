@@ -148,7 +148,7 @@ stays.filter(F.col("nights") + 1 > 8)
       {
         kind: "explain",
         title: "Tungsten: close to the metal",
-        body: "The plan is good. Now it has to run fast on each core. That part of Spark is called **Tungsten**, and it rests on two ideas.\n\n**Rows as bytes.** A row held as ordinary Java objects takes 2 to 5 times the space of its data, and the garbage collector has to look after each object. Tungsten packs a row into one block of bytes. It can compare, hash and sort those blocks without unpacking them.\n\n**One loop instead of many calls.** The simple way to run a plan is to have each step ask the step below for the next row, over and over: millions of small calls. **Whole-stage code generation** writes a small Java program for your query, in which filter, projection and sum are one tight loop, and compiles it while the query runs.\n\nIn a plan, a star with a number marks steps that were melted into one such loop:\n\n" +
+        body: "The plan is good. Now it has to run fast on each core. That part of Spark is called **Tungsten**, and it rests on two ideas.\n\n**Rows as bytes.** A row held as ordinary Java objects takes 2 to 5 times the space of its data, and Java's garbage collector, which clears unused memory, has to look after each object. Tungsten packs a row into one block of bytes. It can compare, hash and sort those blocks without unpacking them.\n\n**One loop instead of many calls.** The simple way to run a plan is to have each step ask the step below for the next row, over and over: millions of small calls. **Whole-stage code generation** writes a small Java program for your query, in which filtering, picking columns and adding up are one tight loop, and compiles it while the query runs.\n\nIn a plan, a star with a number marks steps that were melted into one such loop. (If the plan starts with `AdaptiveSparkPlan`, the stars only show up in the final plan.)\n\n" +
           txt(`
 *(1) HashAggregate [partial_sum(price)]
 +- *(1) Filter (nights > 7)
@@ -412,7 +412,7 @@ def spill_sort(rows, limit):
       {
         kind: "recap",
         points: [
-          "Unified memory is (heap − 300 MB) × 0.6, shared by execution and storage, and by all tasks.",
+          "Unified memory is (executor memory − 300 MB) × 0.6, shared by execution and storage, and by all tasks.",
           "Execution can push cached data out, down to the protected half. Never the other way round.",
           "**Spill** means sorting in pieces through the disk: slow, but correct.",
           "Cure spill with more, smaller partitions first. Cure skew separately.",
@@ -518,7 +518,7 @@ danger.foreachPartition(alert)
           },
           hint: "The retry starts from the first row of the partition.",
         },
-        explanation: "The new attempt starts again, so the first 40 towns get a **second** message. Anything a task does to the outside world must be safe to repeat: use an ID the receiver can check, or write with an upsert. The same goes for counters (accumulators) updated inside a transformation: a retry can count twice. Files are safer: Spark's writers keep the files of failed attempts out of the result.",
+        explanation: "The new attempt starts again, so the first 40 towns get a **second** message. Anything a task does to the outside world must be safe to repeat: use an ID the receiver can check, or write with an upsert (insert the row, or update it if the ID is already there). The same goes for counters (accumulators) updated inside a transformation: a retry can count twice. Files are safer: Spark's writers keep the files of failed attempts out of the result.",
       },
       {
         kind: "explain",
@@ -709,7 +709,7 @@ def clean(c: pd.Series) -> pd.Series:
       {
         kind: "explain",
         title: "The closed box",
-        body: "Speed is not the only cost. Catalyst cannot look inside a Python function:\n\n- `filter(is_local(\"postcode\"))` cannot be pushed into the Parquet reader, so all rows are read, sent to Python, and only then thrown away. In the plan, `PushedFilters` is empty and a step called `ArrowEvalPython` appears (`BatchEvalPython` for the pickle way).\n- Python workers use memory outside the JVM heap. Large batches can push an executor over its limit.\n\n**Pitfalls:**\n\n- A UDF gets `None` for NULL. `code.strip()` then fails, and with it the task.\n- Don't guard it from outside: `F.when(col.isNotNull(), clean(col))` does not promise that `clean` never sees NULL. Test for `None` **inside** the function.\n- Without a return type, `udf` assumes a string.\n\n**In what order to choose:** a built-in function, then a combination of built-ins (`F.when`, `F.regexp_replace`, `F.transform` for arrays), then a pandas UDF, and a plain UDF last.",
+        body: "Speed is not the only cost. Catalyst cannot look inside a Python function:\n\n- `filter(is_local(\"postcode\"))` cannot be pushed into the Parquet reader, so all rows are read, sent to Python, and only then thrown away. In the plan, `PushedFilters` is empty and a step called `ArrowEvalPython` appears (`BatchEvalPython` for the pickle way).\n- Python workers use memory of their own, outside the JVM's share. Large batches can push an executor over its limit.\n\n**Pitfalls:**\n\n- A UDF gets `None` for NULL. `code.strip()` then fails, and with it the task.\n- Don't guard it from outside: `F.when(col.isNotNull(), clean(col))` does not promise that `clean` never sees NULL. Test for `None` **inside** the function.\n- Without a return type, `udf` assumes a string.\n\n**In what order to choose:** a built-in function, then a combination of built-ins (`F.when`, `F.regexp_replace`, `F.transform` for arrays), then a pandas UDF, and a plain UDF last.",
       },
       {
         kind: "question",
@@ -904,7 +904,7 @@ F.session_window(t, "5 minutes")
       {
         kind: "explain",
         title: "Output, restarts and promises",
-        body: "**Output modes** say what is written after each batch:\n\n| Mode | Writes |\n| --- | --- |\n| `append` (default) | a window once, when it is final. For windowed counts this needs a watermark |\n| `update` | each window whose count changed, again and again |\n| `complete` | the whole result each time. The watermark cannot clean the state |\n\nIn append mode a quiet stream stays silent: the last window is only written when a later event moves the watermark.\n\n**Restarts.** With a `checkpointLocation`, Spark stores how far it has read and the state, and carries on from there. Together with a source that can be read again (such as Kafka or files) and a sink that is safe to write twice, each event counts once in the result. The number of shuffle partitions is fixed by the checkpoint, because the state is stored per partition.\n\n**The promise is one-sided.** Spark never drops an event that is within the delay. A later one *may* still be counted. The watermark only moves between batches, so an event that comes in the same batch as the newest one is judged by the older watermark.",
+        body: "**Output modes** say what is written after each batch:\n\n| Mode | Writes |\n| --- | --- |\n| `append` (default) | a window once, when it is final. For windowed counts this needs a watermark |\n| `update` | each window whose count changed, again and again |\n| `complete` | the whole result each time. The watermark cannot clean the state |\n\nIn append mode a quiet stream stays silent: the last window is only written when a later event moves the watermark.\n\n**Restarts.** With a `checkpointLocation`, Spark stores how far it has read and the state, and carries on from there. Together with a source that can be read again (such as Kafka or files) and an output that is safe to write twice, each event counts once in the result. The number of shuffle partitions is fixed by the checkpoint, because the state is stored per partition.\n\n**The promise is one-sided.** Spark never drops an event that is within the delay. A later one *may* still be counted. The watermark only moves between batches, so an event that comes in the same batch as the newest one is judged by the older watermark.",
       },
       {
         kind: "question",
@@ -1098,7 +1098,7 @@ spark = (SparkSession.builder
     .config(da + "maxExecutors", "40")
     .getOrCreate())
 `) +
-          "\n\nIt is **off** by default in open-source Spark; managed platforms often switch on something similar. It has one condition: when an executor leaves, its shuffle files must not be lost. So it needs an external shuffle service or shuffle tracking. Always set a maximum, or one bad query can take the whole cluster.\n\n**Before you scale up, ask:**\n\n1. Are all slots busy? If not, more machines will not help.\n2. Does one task take far longer than the others? That is skew.\n3. Do you read columns or days you do not need? Reading less is cheaper than any machine.",
+          "\n\nIt is **off** by default in open-source Spark; managed platforms often switch on something similar. It has one condition: when an executor leaves, its shuffle files must not be lost. So it needs an external shuffle service, or shuffle tracking, which is on by default. Always set a maximum, or one bad query can take the whole cluster.\n\n**Before you scale up, ask:**\n\n1. Are all slots busy? If not, more machines will not help.\n2. Does one task take far longer than the others? That is skew.\n3. Do you read columns or days you do not need? Reading less is cheaper than any machine.",
       },
       {
         kind: "code",

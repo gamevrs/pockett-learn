@@ -338,13 +338,16 @@ export default defineSim<SparkJoinState, VizRecord[]>({
       label: "Which join moves less",
       generate(rng, d): VizQuestion {
         // plain sizes, no picture: real tables are far bigger than a screen. Retry until the two differ clearly.
+        // The winner is drawn first, or one button would be right nine times out of ten.
+        const want = rng.int(0, 1);
         for (let k = 0; ; k++) {
-          const executors = k < 50 ? rng.pick(d === 1 ? [2, 4, 10] : d === 2 ? [5, 10, 20] : [20, 40, 80]) : 10;
-          const small = k < 50 ? rng.int(1, 9) * (d === 1 ? 100 : 1000) : 1000;
-          const big = k < 50 ? rng.int(1, 9) * (d === 1 ? 1000 : 10000) : 90000;
+          const executors = k < 200 ? rng.pick(d === 1 ? [2, 4, 10] : d === 2 ? [5, 10, 20] : [20, 40, 80]) : 10;
+          const small = k < 200 ? rng.int(1, 9) * (d === 1 ? 100 : 1000) : 1000;
+          const big = k < 200 ? rng.int(1, 9) * (d === 1 ? 1000 : 10000) : 90000;
           const copies = movedByBroadcast(small, executors);
           const shuffled = movedBySortMerge(big, small);
           if (Math.max(copies, shuffled) < 1.5 * Math.min(copies, shuffled)) continue;
+          if (k < 200 && (copies < shuffled ? 0 : 1) !== want) continue;
           return {
             kind: "choice",
             prompt: `A table of ${big.toLocaleString("en-US")} rows joins one of ${small.toLocaleString("en-US")} rows on ${executors} executors. Which way moves fewer rows?`,
