@@ -1,7 +1,9 @@
 import type { ConceptLesson, Module } from "../../learn/types.ts";
+import { deKafkaLessonsA } from "./de-kafka-a.ts";
+import { deKafkaLessonsB } from "./de-kafka-b.ts";
 
 /** Module: Kafka: the log, partitions, producers, consumer groups, delivery guarantees and replication. Lesson ids: fnd-de-kafka-<n>-<slug>. */
-const lessons: ConceptLesson[] = [];
+const lessons: ConceptLesson[] = [...deKafkaLessonsA, ...deKafkaLessonsB];
 
 export const deKafkaModule: Module = {
   id: "de-kafka",
